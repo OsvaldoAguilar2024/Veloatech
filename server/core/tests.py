@@ -1,0 +1,125 @@
+import json
+import re
+import uuid
+from datetime import timedelta
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from .models import Consent, LoginCode, Ride, Sponsor, User
+
+
+@override_settings(DEBUG=True, SECURE_SSL_REDIRECT=False, RESEND_API_KEY="", ADMIN_EMAILS=["jefe@x.co"])
+class Api(TestCase):
+    def post(self, url, data, method="post", c=None):
+        return getattr(c or self.client, method)("/api/" + url, json.dumps(data), content_type="application/json")
+
+    def code(self, email):
+        with self.assertLogs("core.mail", "WARNING") as m:
+            self.assertEqual(self.post("auth/start", {"email": email}).status_code, 200)
+        return re.search(r"(\d{6})$", m.output[0])[1]
+
+    def signup(self, email="ana@x.co", **kw):
+        r = self.post("auth/verify", {"email": email, "code": self.code(email)})
+        self.assertTrue(r.json()["needs_signup"])
+        return self.post("auth/signup", {"name": "Ana", "city": "Bogotá", "adult": True, "account": True, **kw})
+
+    def ride(self, **kw):
+        return {"client_id": str(uuid.uuid4()), "name": "Salida", "started_at": 1766400000000, "moving_s": 100, "gap_s": 0, "distance_m": 900.5,
+                "ascent_m": 3, "summary": {"avg_hr": 140, "avg_power": 200}, "points": [[1766400000000, 4.6, -74.0, 2600, 200, 90, 140, 9.0]], **kw}
+
+    def test_signup_and_return(self):
+        self.assertEqual(self.signup().status_code, 200)
+        self.assertEqual(Consent.objects.count(), 3)
+        self.post("auth/logout", {})
+        r = self.post("auth/verify", {"email": "ana@x.co", "code": self.code("ANA@x.co")})
+        self.assertEqual(r.json()["user"]["name"], "Ana")
+
+    def test_requires_adult_consent_and_verified_mail(self):
+        self.assertEqual(self.post("auth/signup", {"name": "A", "city": "B", "adult": True, "account": True}).status_code, 401)
+        self.assertEqual(self.signup(adult=False).status_code, 400)
+        self.assertEqual(self.signup("b@x.co", account=False).status_code, 400)
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_code_limits(self):
+        good = self.code("a@x.co")
+        bad = "000000" if good != "000000" else "111111"
+        for _ in range(5):
+            self.assertEqual(self.post("auth/verify", {"email": "a@x.co", "code": bad}).status_code, 400)
+        self.assertEqual(self.post("auth/verify", {"email": "a@x.co", "code": good}).status_code, 400)
+        good = self.code("a@x.co")
+        LoginCode.objects.update(created_at=timezone.now() - timedelta(minutes=11))
+        self.assertEqual(self.post("auth/verify", {"email": "a@x.co", "code": good}).status_code, 400)
+        for _ in range(3):
+            self.code("a@x.co")
+        self.assertEqual(self.post("auth/start", {"email": "a@x.co"}).status_code, 429)
+
+    @override_settings(DEBUG=False)
+    def test_no_mail_key_in_production(self):
+        self.assertEqual(self.post("auth/start", {"email": "a@x.co"}).status_code, 503)
+
+    def test_ride_idempotent_private_and_heart(self):
+        self.signup()
+        d = self.ride()
+        self.assertEqual(self.post("rides", d).status_code, 201)
+        self.assertEqual(self.post("rides", d).status_code, 200)
+        r = Ride.objects.get()
+        self.assertIsNone(r.points[0][6])
+        self.assertNotIn("avg_hr", r.summary)
+        other = self.client_class()
+        other.force_login(User.objects.create_user("b@x.co", name="B"))
+        self.assertEqual(other.get(f"/api/rides/{d['client_id']}").status_code, 404)
+        other.delete(f"/api/rides/{d['client_id']}")
+        self.assertEqual(Ride.objects.count(), 1)
+
+    def test_revoking_heart_erases_it(self):
+        self.signup(heart=True)
+        self.post("rides", self.ride())
+        self.assertEqual(Ride.objects.get().points[0][6], 140)
+        self.post("me/consents", {"kind": "heart", "granted": False})
+        self.assertIsNone(Ride.objects.get().points[0][6])
+
+    def test_bad_rides(self):
+        self.signup()
+        for bad in ({"points": [[1, 2]]}, {"points": [[1766400000000, 999, 0, 0, 0, 0, 0, 0]]}, {"distance_m": "x"}, {"client_id": "no"}, {"client_id": 5}, {"summary": [1]}, {"summary": {"laps": [3]}}):
+            self.assertEqual(self.post("rides", self.ride(**bad)).status_code, 400, bad)
+
+    def test_auth_required_profile_and_delete(self):
+        for u in ("rides", "sponsor", "me/export"):
+            self.assertEqual(self.client.get("/api/" + u).status_code, 401)
+        self.signup()
+        self.assertEqual(self.post("me", {"ftp": 9999}, "patch").status_code, 400)
+        self.assertEqual(self.post("me", {"ftp": 250}, "patch").json()["user"]["ftp"], 250)
+        self.post("rides", self.ride())
+        self.assertEqual(len(self.client.get("/api/me/export").json()["salidas"]), 1)
+        self.client.delete("/api/me")
+        self.assertEqual((User.objects.count(), Ride.objects.count(), Consent.objects.count()), (0, 0, 0))
+
+    def test_screens(self):
+        self.signup()
+        good = [{"name": "Subida", "fields": ["cad", "p3"]}, {"name": "Una", "fields": ["speed"]}]
+        self.assertEqual(self.post("me", {"screens": good}, "patch").json()["user"]["screens"], good)
+        for bad in ("x", [{"name": "A", "fields": []}], [{"name": "A", "fields": ["f%d" % i for i in range(11)]}], [{"name": "A", "fields": ["cad", "cad"]}],
+                    [{"name": "", "fields": ["cad"]}], [{"name": "A", "fields": ["<b>"]}], [{"name": "A", "fields": [1]}], [3], good * 6):
+            self.assertEqual(self.post("me", {"screens": bad}, "patch").status_code, 400, bad)
+        self.assertEqual(User.objects.get().screens, good)
+        self.assertEqual(self.post("me", {"weight_kg": 70}, "patch").json()["user"]["weight_kg"], 70)
+        self.assertIsNone(self.post("me", {"weight_kg": None}, "patch").json()["user"]["weight_kg"])
+
+    def test_csrf(self):
+        c = self.client_class(enforce_csrf_checks=True)
+        self.assertEqual(self.post("auth/start", {"email": "a@x.co"}, c=c).status_code, 403)
+
+    def test_admin_panel_and_sponsor(self):
+        self.signup()
+        self.assertEqual(self.client.get("/panel/").status_code, 302)
+        d = timezone.localdate()
+        Sponsor.objects.create(name="Taller", text="10%", url="https://x.co", active=True, starts=d, ends=d)
+        Sponsor.objects.create(name="Viejo", text="-", url="https://x.co", active=True, starts=d - timedelta(9), ends=d - timedelta(1))
+        s = self.client.get("/api/sponsor").json()["sponsor"]
+        self.assertEqual(s["name"], "Taller")
+        self.post(f"sponsor/{s['id']}/click", {})
+        s = Sponsor.objects.get(name="Taller")
+        self.assertEqual((s.views, s.clicks), (1, 1))
+        self.client.logout()
+        self.signup("jefe@x.co")
+        for u in ("/panel/", "/admin/", "/admin/core/ride/", "/admin/core/user/", "/privacidad/", "/healthz"):
+            self.assertEqual(self.client.get(u).status_code, 200, u)

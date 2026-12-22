@@ -1,0 +1,16 @@
+:root{color-scheme:light dark;--bg:light-dark(#edf1f4,#10181e);--card:light-dark(#fff,#1a252d);--ink:light-dark(#15212a,#fff);--mut:light-dark(#50606c,#9fb0bc);--line:light-dark(#d0d9e0,#34434e);--acc:light-dark(#005fd6,#12e0f8);--btn:light-dark(#005fd6,#0a68e8);--onbtn:#fff;--bad:light-dark(#b3261e,#ff8f86);--logo-a:light-dark(#15212a,#fff);--logo-b:light-dark(#0065e6,#0a78ff);--logo-c:light-dark(#0089a8,#12e0f8)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;overscroll-behavior-y:none}
+button,input,select{font:inherit;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;min-width:0}
+button{cursor:pointer;font-weight:600}button:disabled{opacity:.5}
+button.pri{background:var(--btn);color:var(--onbtn);border-color:var(--btn)}button.bad{color:var(--bad);border-color:var(--bad)}button.link{background:none;border:0;color:var(--acc);padding:8px 0}
+label{display:block;margin:12px 0;font-weight:600}label input:not([type=checkbox]){display:block;width:100%;margin-top:4px;font-weight:400}
+label.check{display:flex;gap:12px;align-items:flex-start;font-weight:400}label.check input{flex:none;width:24px;height:24px;min-height:0;margin:0;accent-color:var(--acc)}
+h1{font-size:24px;margin:8px 0}h2{font-size:18px;margin:24px 0 8px}a{color:var(--acc)}
+.note{color:var(--mut);font-size:14px}.err{color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row>*{flex:1 1 120px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+dialog{max-width:340px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}dialog::backdrop{background:#0009}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

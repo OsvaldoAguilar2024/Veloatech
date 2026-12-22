@@ -1,0 +1,6 @@
+node_modules/
+dist/
+__pycache__/
+staticfiles/
+*.sqlite3
+.env

@@ -1,0 +1,191 @@
+/** Estado de la aplicación: sesión, grabación, sensores y sincronización. */
+import { call, ApiError } from "./api";
+import { DEFAULTS, type Now, type Screen } from "./fields";
+import { Sensors, type Key, type Slot } from "./ble";
+import * as db from "./db";
+import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
+
+export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean };
+type Row = Omit<Ride, "points"> & { synced: boolean; rejected?: string };
+const cached = (): User | null => { try { return JSON.parse(localStorage.getItem("user") ?? "null"); } catch { return null; } };
+
+export const app = $state({
+  user: cached() as User | null, expired: false, view: "ride" as "ride" | "history" | "account", openRide: null as string | null, editing: false,
+  live: null as Live | null, now: { t: Date.now(), speed: null, wheel: false, power: null, p3: null, p10: null, p30: null, cad: null, hr: null, acc: null, ele: null } as Now,
+  sensors: {} as Partial<Record<Slot, { name: string; ok: boolean }>>, gpsError: "", track: [] as [number, number][],
+  rides: [] as Row[], msg: "", dark: null as boolean | null,
+});
+let msgT: ReturnType<typeof setTimeout>;
+export function say(t: string) { app.msg = t; clearTimeout(msgT); msgT = setTimeout(() => (app.msg = ""), 5000); }
+export function setUser(u: User | null) {
+  app.user = u; app.expired = false;
+  try { u ? localStorage.setItem("user", JSON.stringify(u)) : localStorage.removeItem("user"); } catch { /* sin almacenamiento */ }
+}
+
+// ---------- Pantallas ----------
+const dirty = () => { try { return localStorage.getItem("screens-dirty") === "1"; } catch { return false; } };
+const setDirty = (v: boolean) => { try { v ? localStorage.setItem("screens-dirty", "1") : localStorage.removeItem("screens-dirty"); } catch { /* */ } };
+export const screens = () => (app.user?.screens?.length ? app.user.screens : DEFAULTS);
+/** Se guarda primero en el celular; sube a la cuenta cuando haya datos. */
+export function saveScreens(s: Screen[]) { if (!app.user) return; setDirty(true); setUser({ ...app.user, screens: s }); void sync(); }
+
+// ---------- Lecturas ----------
+const last: Record<string, { v: any; t: number }> = {};
+const put = (k: string, v: any) => { last[k] = { v, t: Date.now() }; };
+const get = (k: string, age = 3500) => (last[k] && Date.now() - last[k].t < age ? last[k].v : null);
+export const sensors = new Sensors((k: Key, v) => put(k, v), () => app.user?.wheel_mm ?? 2105, (s, name, ok) => { if (name) app.sensors[s] = { name, ok }; else delete app.sensors[s]; });
+
+let watch: number | null = null, prevFix: Pos | null = null;
+export function startGps() {
+  if (watch != null) return;
+  if (!navigator.geolocation) { app.gpsError = "Este navegador no tiene GPS"; return; }
+  watch = navigator.geolocation.watchPosition(p => {
+    app.gpsError = "";
+    const c = p.coords;
+    put("acc", c.accuracy);
+    if (c.accuracy > 35) return;
+    const pos: Pos = { lat: c.latitude, lon: c.longitude, ele: c.altitude, t: Date.now() };
+    let v = c.speed;
+    if (v == null || Number.isNaN(v)) {
+      const dt = prevFix ? (pos.t - prevFix.t) / 1000 : 0;
+      v = prevFix && dt > .5 && dt < 6 ? hav(prevFix, pos) / dt : 0;
+    }
+    prevFix = pos; put("gps", v > .8 ? v : 0); put("pos", pos);
+  }, e => {
+    app.gpsError = e.code === 1 ? "Activa el permiso de ubicación para medir velocidad y recorrido" : "Buscando señal GPS";
+    if (e.code === 1) { navigator.geolocation.clearWatch(watch!); watch = null; }
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+}
+
+// ---------- Grabación ----------
+let pending: Point[] = [], lock: any = null, win: number[] = [], saving = false, sinceSave = 0;
+async function persist() {
+  if (!app.live || saving) return;
+  saving = true; sinceSave = 0;
+  const pts = pending; pending = [];
+  try { await db.saveActive($state.snapshot(app.live) as Live, pts); }
+  catch { pending = pts.concat(pending); say("El celular no está dejando guardar. Revisa el espacio libre."); }
+  saving = false;
+}
+async function awake() {
+  try { if (app.live?.recording && "wakeLock" in navigator && (!lock || lock.released)) lock = await navigator.wakeLock.request("screen"); }
+  catch { say("Deja la pantalla encendida: el celular no permitió hacerlo solo"); }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { awake(); sync(); } else persist(); });
+addEventListener("pagehide", () => void persist());
+addEventListener("online", () => void sync());
+
+setInterval(() => {
+  const power = get("power"), pos: Pos | null = get("pos", 4500);
+  win = power == null ? [] : [...win, power].slice(-30);
+  const over = (n: number) => { const w = win.slice(-n); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; }, wheel = get("wheel");
+  app.now = { t: Date.now(), speed: wheel ?? get("gps", 4500), wheel: wheel != null, power, p3: over(3), p10: over(10), p30: over(30),
+    cad: get("cadCsc") ?? get("cadPower"), hr: app.user?.heart ? get("hr") : null, acc: get("acc", 8000), ele: pos?.ele ?? null };
+  const L = app.live;
+  if (!L?.recording) return;
+  const pt = step(L, { speed: app.now.speed, power, cad: app.now.cad, hr: app.now.hr, pos }, Date.now(), app.user?.ftp ?? 200);
+  if (pt) { pending.push(pt); if (pos && pt[1] != null) app.track.push([pt[1], pt[2]!]); }
+  if (++sinceSave >= 5) void persist();
+}, 1000);
+
+export function toggle() {
+  if (!app.user) return;
+  if (!app.live) { app.live = newLive(crypto.randomUUID(), app.user.id, Date.now()); app.track = []; }
+  else { app.live.recording = !app.live.recording; app.live.lastT = null; app.live.fix = null; }
+  startGps(); void persist();
+  if (app.live.recording) void awake(); else lock?.release?.();
+}
+export function markLap() { if (app.live) { const x = lap(app.live); say(`Vuelta ${app.live.laps.length}: ${(x.m / 1000).toFixed(2).replace(".", ",")} km`); void persist(); } }
+export async function finish() {
+  const L = app.live;
+  if (!L) return;
+  L.recording = false; lock?.release?.();
+  while (saving) await new Promise(r => setTimeout(r, 30));
+  await persist();
+  if (pending.length) return; // No se pudo escribir: la salida sigue abierta.
+  if (L.moving < 10) { await db.clearActive(); app.live = null; app.track = []; say("La salida fue muy corta y no se guardó"); return; }
+  const ride = toRide($state.snapshot(L) as Live, await db.loadPoints());
+  await db.finishActive({ ...ride, uid: L.uid, synced: 0 });
+  app.live = null; app.track = []; app.view = "history"; app.openRide = ride.client_id;
+  await refresh(); void sync();
+}
+
+// ---------- Sincronización ----------
+export async function refresh() {
+  if (!app.user) return;
+  const local = await db.allRides(app.user.id), byId = new Map(app.rides.map(r => [r.client_id, r]));
+  for (const { points: _p, uid: _u, ...r } of local) byId.set(r.client_id, { ...r, synced: !!r.synced });
+  app.rides = [...byId.values()].sort((a, b) => b.started_at - a.started_at);
+}
+let syncing = false;
+export async function sync() {
+  if (syncing || !app.user) return;
+  syncing = true;
+  try {
+    const { user } = await call<{ user: User | null }>("GET", "me");
+    if (!user) { app.expired = true; return; }
+    if (user.id !== app.user.id) return;
+    let fresh = user;
+    while (dirty()) { // Si la persona siguió editando mientras subía, se vuelve a subir lo último.
+      const mine = JSON.stringify(app.user.screens);
+      fresh = (await call<{ user: User }>("PATCH", "me", { screens: app.user.screens })).user;
+      if (JSON.stringify(app.user.screens) === mine) setDirty(false);
+    }
+    setUser(fresh);
+    for (const r of await db.allRides(user.id)) {
+      if (r.synced || r.rejected) continue;
+      const { uid: _u, synced: _s, ...body } = r;
+      try { await call("POST", "rides", body, 60000); await db.putRide({ ...r, synced: 1 }); }
+      catch (e) { // Un rechazo definitivo no debe frenar las demás salidas; queda guardada en el celular.
+        if (e instanceof ApiError && (e.status === 400 || e.status === 413)) await db.putRide({ ...r, rejected: e.message });
+        else throw e;
+      }
+    }
+    const { rides } = await call<{ rides: Ride[] }>("GET", "rides"), ids = new Set(rides.map(r => r.client_id));
+    // Lo que se borró desde otro celular también se borra aquí.
+    if (rides.length < 500) for (const r of await db.allRides(user.id)) if (r.synced && !ids.has(r.client_id)) await db.delRide(r.client_id);
+    app.rides = rides.map(r => ({ ...r, synced: true }));
+    await refresh();
+  } catch (e) { if (e instanceof ApiError && e.status === 401) app.expired = true; }
+  finally { syncing = false; }
+}
+export async function loadRide(id: string): Promise<Ride> {
+  const r = await db.getRide(id);
+  if (r?.points) return r;
+  const { ride } = await call<{ ride: Ride }>("GET", "rides/" + id);
+  await db.putRide({ ...ride, uid: app.user!.id, synced: 1 });
+  return ride;
+}
+export async function removeRide(id: string) {
+  const r = await db.getRide(id);
+  if (!r || r.synced) await call("DELETE", "rides/" + id);
+  await db.delRide(id);
+  app.rides = app.rides.filter(x => x.client_id !== id); app.openRide = null;
+}
+export async function wipeLocal() {
+  if (app.user) for (const r of await db.allRides(app.user.id)) await db.delRide(r.client_id);
+  await db.clearActive(); app.live = null; app.rides = []; app.openRide = null; app.view = "ride"; setDirty(false); setUser(null);
+}
+/** Quita el pulso guardado en este celular cuando se retira el permiso. */
+export async function dropHeart() {
+  for (const r of await db.allRides(app.user!.id)) { r.points = r.points?.map(p => { p[6] = null; return p; }); delete r.summary.avg_hr; await db.putRide(r); }
+  app.rides = app.rides.map(r => ({ ...r, summary: { ...r.summary, avg_hr: undefined } }));
+}
+
+export async function boot() {
+  try {
+    const L = await db.loadActive();
+    if (L && L.uid === app.user?.id) {
+      const wasOn = L.recording;
+      L.recording = false; app.live = L;
+      app.track = (await db.loadPoints()).filter(p => p[1] != null).map(p => [p[1]!, p[2]!]);
+      if (wasOn && L.lastT && Date.now() - L.lastT < 1800e3) { app.live.recording = true; startGps(); void awake(); say("Seguimos grabando. Si usas sensores, conéctalos de nuevo en la última pantalla"); }
+      else say("Tienes una salida en pausa");
+    }
+  } catch { say("Este navegador no deja guardar datos. Sal del modo incógnito."); }
+  if (app.user) { await refresh().catch(() => {}); void sync(); } else call("GET", "me").then(d => { if (d.user) { setUser(d.user); void sync(); } }).catch(() => {});
+}
+let sent = 0;
+const report = (m: unknown) => { if (app.user && sent++ < 5) call("POST", "client-error", { message: String(m) }).catch(() => {}); };
+addEventListener("error", e => report(e.message));
+addEventListener("unhandledrejection", e => report(e.reason));
