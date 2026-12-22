@@ -25,7 +25,11 @@ if not SECRET_KEY:
 APP_NAME = env("APP_NAME", "VelOAtech")
 LEGAL_NAME = env("LEGAL_NAME", "OATech")
 CONTACT_EMAIL = env("CONTACT_EMAIL", "[correo por definir]")
-POLICY_VERSION = "2026-12-mapa-borrador"
+# La política aprobada se publica cuando estén los datos registrales, como pide su propia nota.
+LEGAL_ENTITY = env("LEGAL_ENTITY", "")
+LEGAL_ADDRESS = env("LEGAL_ADDRESS", "")
+POLICY_READY = bool(LEGAL_ENTITY and LEGAL_ADDRESS)
+POLICY_VERSION = "1.0 (2026-12)" if POLICY_READY else "2026-12-mapa-borrador"
 
 _railway = env("RAILWAY_PUBLIC_DOMAIN")
 ALLOWED_HOSTS = csv("ALLOWED_HOSTS") + ([_railway] if _railway else []) + ["healthcheck.railway.app"]

@@ -1,5 +1,5 @@
 from django.contrib.auth.models import AbstractUser, BaseUserManager
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 
 
@@ -82,10 +82,17 @@ class Ride(models.Model):
 class Sponsor(models.Model):
     name = models.CharField("patrocinador", max_length=80)
     text = models.CharField("mensaje", max_length=140)
-    url = models.URLField("enlace")
+    url = models.CharField("enlace", max_length=300, validators=[RegexValidator(r"^(https?://\S+|tel:\+?\d{7,15})$", "Usa una dirección web (https://...) o un teléfono (tel:+57...)")],
+                           help_text="Página web, o teléfono así: tel:+573001234567")
     active = models.BooleanField("activo", default=False)
     starts = models.DateField("desde")
     ends = models.DateField("hasta")
+    # El logo vive en la base: el disco del contenedor se borra en cada despliegue.
+    logo = models.BinaryField(null=True, editable=False)
+    logo_type = models.CharField(max_length=20, blank=True, editable=False)
+    logo_rev = models.PositiveIntegerField(default=0, editable=False)
+    on_signup = models.BooleanField("mostrar en el registro", default=True)
+    on_app = models.BooleanField("mostrar en la app", default=True, help_text="Inicio, historial y resumen. Nunca mientras se rueda.")
     views = models.PositiveIntegerField("vistas", default=0, editable=False)
     clicks = models.PositiveIntegerField("clics", default=0, editable=False)
 

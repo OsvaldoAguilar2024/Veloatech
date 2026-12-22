@@ -2,6 +2,7 @@ import json
 import re
 import uuid
 from datetime import timedelta
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from .models import Consent, LoginCode, Ride, Sponsor, User
@@ -9,6 +10,9 @@ from .models import Consent, LoginCode, Ride, Sponsor, User
 
 @override_settings(DEBUG=True, SECURE_SSL_REDIRECT=False, RESEND_API_KEY="", ADMIN_EMAILS=["jefe@x.co"])
 class Api(TestCase):
+    def setUp(self):
+        Sponsor.objects.all().delete()  # el que carga la migración
+
     def post(self, url, data, method="post", c=None):
         return getattr(c or self.client, method)("/api/" + url, json.dumps(data), content_type="application/json")
 
@@ -110,6 +114,39 @@ class Api(TestCase):
         self.assertIn("openstreetmap.org", r.json()["user"]["map_url"])
         self.assertIn("https://tile.openstreetmap.org", r["Content-Security-Policy"])
         self.assertEqual(r["Referrer-Policy"], "strict-origin-when-cross-origin")
+
+    def test_sponsor_logo_and_signup(self):
+        d = timezone.localdate()
+        self.assertIsNone(self.client.get("/api/sponsor?place=signup").json()["sponsor"])
+        self.signup("jefe@x.co")
+        png = b"\x89PNG\r\n\x1a\n" + b"0" * 50
+        form = {"name": "Taller", "text": "Hola", "url": "https://x.co", "active": "on", "starts": d, "ends": d, "on_signup": "on", "on_app": "on"}
+        self.assertContains(self.client.post("/admin/core/sponsor/add/", {**form, "url": "javascript:alert(1)"}), "Usa una direcci")
+        bad = self.client.post("/admin/core/sponsor/add/", {**form, "logo_file": SimpleUploadedFile("a.png", b"<svg onload=1>")})
+        self.assertContains(bad, "Usa una imagen")
+        self.assertEqual(self.client.post("/admin/core/sponsor/add/", {**form, "logo_file": SimpleUploadedFile("a.png", png)}).status_code, 302)
+        s = Sponsor.objects.get()
+        self.assertEqual(self.client.get(f"/admin/core/sponsor/{s.pk}/change/").status_code, 200)
+        self.client.logout()
+        j = self.client.get("/api/sponsor?place=signup").json()["sponsor"]
+        r = self.client.get(j["logo"])
+        self.assertEqual((r.content, r["Content-Type"]), (png, "image/png"))
+        s.refresh_from_db()
+        self.assertEqual(s.views, 0)
+        Sponsor.objects.update(active=False)
+        self.assertEqual(self.client.get(j["logo"]).status_code, 404)
+
+    def test_approved_policy_needs_company_data(self):
+        self.signup()
+        self.assertContains(self.client.get("/privacidad/"), "Borrador")
+        self.assertTrue(self.client.get("/api/me").json()["user"]["policy_ok"])
+        with override_settings(POLICY_READY=True, POLICY_VERSION="1.0", LEGAL_ENTITY="Empresa X, NIT 1", LEGAL_ADDRESS="Calle 1"):
+            r = self.client.get("/privacidad/")
+            self.assertContains(r, "Empresa X, NIT 1")
+            self.assertNotContains(r, "Por confirmar")
+            self.assertNotContains(r, "Nota para revisión")
+            self.assertFalse(self.client.get("/api/me").json()["user"]["policy_ok"])
+            self.assertTrue(self.post("me/consents", {"kind": "account", "granted": True}).json()["user"]["policy_ok"])
 
     def test_csrf(self):
         c = self.client_class(enforce_csrf_checks=True)

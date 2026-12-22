@@ -5,7 +5,7 @@ import { Sensors, type Key, type Slot } from "./ble";
 import * as db from "./db";
 import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
 
-export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; map_url?: string; map_credit?: string };
+export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; map_url?: string; map_credit?: string };
 function mapPref() { try { return localStorage.getItem("map") !== "0"; } catch { return true; } }
 export function setMap(on: boolean) { app.map = on; try { localStorage.setItem("map", on ? "1" : "0"); } catch { /* */ } }
 type Row = Omit<Ride, "points"> & { synced: boolean; rejected?: string };
@@ -14,7 +14,7 @@ const cached = (): User | null => { try { return JSON.parse(localStorage.getItem
 export const app = $state({
   user: cached() as User | null, expired: false, view: "ride" as "ride" | "history" | "account", openRide: null as string | null, editing: false,
   live: null as Live | null, now: { t: Date.now(), speed: null, wheel: false, power: null, p3: null, p10: null, p30: null, cad: null, hr: null, acc: null, ele: null } as Now,
-  sensors: {} as Partial<Record<Slot, { name: string; ok: boolean }>>, gpsError: "", track: [] as [number, number][], here: null as [number, number] | null, map: mapPref(), canInstall: false,
+  sensors: {} as Partial<Record<Slot, { name: string; ok: boolean }>>, gpsError: "", track: [] as [number, number][], here: null as [number, number] | null, map: mapPref(), canInstall: false, dimRisk: false,
   rides: [] as Row[], msg: "", dark: null as boolean | null,
 });
 // Chrome en Android avisa cuando se puede agregar el ícono con un botón.
@@ -37,6 +37,12 @@ export function setUser(u: User | null) {
 const dirty = () => { try { return localStorage.getItem("screens-dirty") === "1"; } catch { return false; } };
 const setDirty = (v: boolean) => { try { v ? localStorage.setItem("screens-dirty", "1") : localStorage.removeItem("screens-dirty"); } catch { /* */ } };
 export const screens = () => (app.user?.screens?.length ? app.user.screens : DEFAULTS);
+/** Al conectar la banda, la FC aparece sola en la primera pantalla si no está en ninguna. */
+export function showHeart() {
+  const s = $state.snapshot(screens()) as Screen[];
+  if (s.some(x => x.fields.includes("hr")) || s[0].fields.length >= 10) return;
+  s[0].fields.push("hr"); saveScreens(s); say(`Agregamos la FC a la pantalla ${s[0].name}`);
+}
 /** Se guarda primero en el celular; sube a la cuenta cuando haya datos. */
 export function saveScreens(s: Screen[]) { if (!app.user) return; setDirty(true); setUser({ ...app.user, screens: s }); void sync(); }
 
@@ -80,11 +86,14 @@ async function persist() {
 }
 async function awake() {
   try { if (app.live?.recording && "wakeLock" in navigator && (!lock || lock.released)) lock = await navigator.wakeLock.request("screen"); }
-  catch { say("Deja la pantalla encendida: el celular no permitió hacerlo solo"); }
+  catch { app.dimRisk = true; return; }
+  if (app.live?.recording) app.dimRisk = !("wakeLock" in navigator);
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { awake(); sync(); } else persist(); });
 addEventListener("pagehide", () => void persist());
 addEventListener("online", () => void sync());
+// Mientras quede una salida sin subir, se reintenta cada minuto.
+setInterval(() => { if (!app.live && navigator.onLine && app.rides.some(r => !r.synced && !r.rejected)) void sync(); }, 60000);
 
 setInterval(() => {
   const power = get("power"), pos: Pos | null = get("pos", 4500);
@@ -137,10 +146,13 @@ export async function sync() {
     if (!user) { app.expired = true; return; }
     if (user.id !== app.user.id) return;
     let fresh = user;
-    while (dirty()) { // Si la persona siguió editando mientras subía, se vuelve a subir lo último.
+    try { while (dirty()) { // Si la persona siguió editando mientras subía, se vuelve a subir lo último.
       const mine = JSON.stringify(app.user.screens);
       fresh = (await call<{ user: User }>("PATCH", "me", { screens: app.user.screens })).user;
       if (JSON.stringify(app.user.screens) === mine) setDirty(false);
+    } } catch (e) { // Un problema con las pantallas no debe frenar la subida de las salidas.
+      if (!(e instanceof ApiError) || e.status !== 400) throw e;
+      setDirty(false); fresh = user;
     }
     setUser(fresh);
     for (const r of await db.allRides(user.id)) {

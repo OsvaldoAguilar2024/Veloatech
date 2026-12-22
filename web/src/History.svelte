@@ -18,7 +18,7 @@
     <Strava download={gpx} enabled={track.length > 1} />
     {#if track.length > 1}<div class="route"><Route {track} /></div>{/if}
     <div class="grid" style="margin-top:6px"><Field label="Distancia" value={nf(ride.distance_m / 1000, 1)} unit="km" /><Field label="Tiempo" value={hms(ride.moving_s)} /><Field label="Promedio" value={nf(ride.moving_s ? ride.distance_m / ride.moving_s * 3.6 : null, 1)} unit="km/h" /><Field label="Ascenso" value={nf(ride.ascent_m)} unit="m" />
-      {#if s.avg_power != null}<Field label="Potencia media" value={nf(s.avg_power)} unit="W" /><Field label="Normalizada" value={nf(s.np)} unit="W" />{/if}{#if s.avg_cad != null}<Field label="Cadencia media" value={nf(s.avg_cad)} unit="rpm" />{/if}{#if s.avg_hr != null}<Field label="Pulso medio" value={nf(s.avg_hr)} unit="ppm" />{/if}</div>
+      {#if s.avg_power != null}<Field label="Potencia media" value={nf(s.avg_power)} unit="W" /><Field label="Normalizada" value={nf(s.np)} unit="W" />{/if}{#if s.avg_cad != null}<Field label="Cadencia media" value={nf(s.avg_cad)} unit="rpm" />{/if}{#if s.avg_hr != null}<Field label="FC promedio" value={nf(s.avg_hr)} unit="ppm" />{/if}</div>
     {#if s.zones?.length}<h2>Zonas de potencia</h2><Zones zones={s.zones} />{/if}
     {#if s.laps?.length}<h2>Vueltas</h2>{#each s.laps as l, i}<div class="lap"><span>{i + 1}</span><span>{nf(l.m / 1000, 2)} km</span><span>{hms(l.s)}</span></div>{/each}{/if}
     {#if ride.gap_s >= 30}<p class="note">Hubo {hms(ride.gap_s)} sin señal o con la pantalla apagada. Ese tramo se calculó en línea recta.</p>{/if}

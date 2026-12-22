@@ -1,19 +1,19 @@
 <script lang="ts">
-  import Logo from "./Logo.svelte"; import Install from "./Install.svelte";
-  import { app, toggle, markLap, finish, startGps, sensors, say, screens } from "./app.svelte"; import { bleSupported, type Slot } from "./ble";
+  import Logo from "./Logo.svelte"; import Install from "./Install.svelte"; import Sponsor from "./Sponsor.svelte";
+  import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart } from "./app.svelte"; import { bleSupported, type Slot } from "./ble";
   import { nf } from "./format"; import type { Ctx } from "./fields";
   import Grid from "./Grid.svelte";
   let { ask }: { ask: (t: string, yes: () => void) => void } = $props();
   const L = $derived(app.live), n = $derived(app.now), list = $derived(screens());
   const ctx = $derived<Ctx>({ L: L!, n, ftp: app.user?.ftp ?? 200, kg: app.user?.weight_kg ?? null });
-  const slots: [Slot, string][] = [["power", "Potencia"], ["csc", "Cadencia"], ["spd", "Velocidad"], ["hr", "Pulso"]];
+  const slots: [Slot, string][] = [["power", "Potencia"], ["csc", "Cadencia"], ["spd", "Velocidad"], ["hr", "Frec. cardiaca"]];
   let page = $state(0), box = $state<HTMLElement>(), busy = $state<Slot | null>(null);
   $effect(() => { startGps(); });
   async function pair(s: Slot) {
     if (app.sensors[s]) return sensors.disconnect(s);
-    if (s === "hr" && !app.user?.heart) return say("Primero autoriza el pulso en la pestaña Cuenta");
+    if (s === "hr" && !app.user?.heart) return say("Primero autoriza la frecuencia cardiaca en Cuenta, Permisos");
     busy = s;
-    try { await sensors.connect(s); } catch (e) { if ((e as Error).name !== "NotFoundError") say("No se pudo conectar. Acerca el sensor, muévelo y revisa que otra aplicación no lo esté usando."); }
+    try { await sensors.connect(s); if (s === "hr") showHeart(); } catch (e) { if ((e as Error).name !== "NotFoundError") say("No se pudo conectar. Acerca el sensor, muévelo y revisa que otra aplicación no lo esté usando."); }
     busy = null;
   }
   const go = (i: number) => box?.scrollTo({ left: i * box.clientWidth, behavior: "smooth" });
@@ -29,6 +29,7 @@
 {/snippet}
 {#if !L}
   <div class="brand"><Logo /></div>
+  {#if app.rides.some(r => !r.synced && !r.rejected)}<button class="pend" onclick={() => (app.view = "history")}>Tienes una salida guardada en el celular, sin subir. Tócala para verla.</button>{/if}
   <Install card />
   <h1>Listo para rodar</h1>
   <div class="card"><b>GPS</b><p class:err={!!app.gpsError}>{app.gpsError || (n.acc == null ? "Buscando señal. Sal a cielo abierto." : n.acc > 35 ? `Señal débil, ±${nf(n.acc)} m` : `Señal lista, ±${nf(n.acc)} m`)}</p>{#if app.gpsError.startsWith("Activa")}<button onclick={startGps}>Activar ubicación</button>{/if}</div>
@@ -36,8 +37,10 @@
   <button class="screens" onclick={() => (app.editing = true)}>Editar mis pantallas ({list.length})</button>
   <button class="pri start" onclick={toggle}>Iniciar salida</button>
   <p class="note">Mantén la pantalla encendida y la aplicación abierta mientras ruedas. Mira la pantalla solo cuando sea seguro.</p>
+  <Sponsor />
 {:else}
   <div class="status"><span class:on={n.acc != null && n.acc <= 35}>GPS</span>{#each slots as [s, name]}{#if app.sensors[s]}<span class:on={app.sensors[s]?.ok}>{name}</span>{/if}{/each}<span class:on={L.recording}>{L.recording ? "Grabando" : "En pausa"}</span></div>
+  {#if app.dimRisk && L.recording}<p class="dim">Este celular puede apagar la pantalla. Quita el ahorro de batería y sube el tiempo de pantalla.</p>{/if}
   <div class="pages" bind:this={box} onscroll={() => { if (box) page = Math.round(box.scrollLeft / box.clientWidth); }}>
     {#each list as x, i}<section>{#if Math.abs(i - page) <= 1}<Grid fields={x.fields} {ctx} track={app.track} active={i === page} />{/if}</section>{/each}
     <section class="scroll">{@render sensorPanel()}<h2>Pantallas</h2><button disabled={L.recording} onclick={() => (app.editing = true)}>Editar mis pantallas</button>{#if L.recording}<p class="note">Pausa la salida para editarlas.</p>{/if}</section>
@@ -49,6 +52,7 @@
   </div>
 {/if}
 <style>
+  .dim{margin:0 0 6px;padding:6px 10px;border:1px solid var(--bad);border-radius:8px;font-size:14px}.pend{width:100%;margin-top:8px;border-color:var(--acc);text-align:left}
   .brand{width:min(230px,70%);margin:8px 0 4px}
   .card p{margin:4px 0}.sensor{text-align:left;padding:10px 14px;overflow:hidden}.sensor small{display:block;font-weight:400;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.on{border-color:var(--acc)!important}.sensor.on small,.status .on{color:var(--acc)}
   .start{width:100%;min-height:68px;font-size:22px;margin-top:16px}

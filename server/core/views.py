@@ -78,6 +78,7 @@ def user_json(u):
     return {"id": u.pk, "email": u.email, "name": u.name, "city": u.city, "ftp": u.ftp, "wheel_mm": u.wheel_mm,
             "weight_kg": u.weight_kg, "screens": u.screens,
             "heart": u.allows("heart"), "ads": u.allows("ads"), "staff": u.is_staff,
+            "policy_ok": u.consents.filter(kind="account", granted=True, policy_version=settings.POLICY_VERSION).exists() or not settings.POLICY_READY,
             "map_url": settings.MAP_URL, "map_credit": settings.MAP_CREDIT}
 
 
@@ -223,6 +224,9 @@ def me(request):
 @api("POST")
 def consents(request):
     kind, granted = request.data.get("kind"), request.data.get("granted") is True
+    if kind == "account" and granted:  # acepta la versión vigente de la política
+        Consent.objects.create(user=request.user, kind=kind, granted=True, policy_version=settings.POLICY_VERSION)
+        return {"user": user_json(request.user)}
     if kind not in ("heart", "ads"):
         raise Bad("Esa autorización se retira borrando la cuenta")
     with transaction.atomic():
@@ -321,13 +325,27 @@ def live_sponsors():
     return Sponsor.objects.filter(active=True, starts__lte=today, ends__gte=today)
 
 
-@api("GET")
+@api("GET", auth=False)
 def sponsor(request):
-    s = live_sponsors().order_by("views").first()  # reparte las vistas entre los activos
+    """En el registro lo ve cualquiera; las vistas solo se cuentan a ciclistas con sesión."""
+    signup = request.GET.get("place") == "signup"
+    if not signup and not request.user.is_authenticated:
+        raise Bad("Tu sesión terminó. Entra de nuevo.", 401)
+    s = live_sponsors().filter(**({"on_signup": True} if signup else {"on_app": True})).defer("logo").order_by("views").first()
     if not s:
         return {"sponsor": None}
-    Sponsor.objects.filter(pk=s.pk).update(views=F("views") + 1)
-    return {"sponsor": {"id": s.pk, "name": s.name, "text": s.text, "url": s.url}}
+    if not signup:
+        Sponsor.objects.filter(pk=s.pk).update(views=F("views") + 1)
+    return {"sponsor": {"id": s.pk, "name": s.name, "text": s.text, "url": s.url,
+                        "logo": f"/api/sponsor/{s.pk}/logo?v={s.logo_rev}" if s.logo_type else None}}
+
+
+def sponsor_logo(request, pk):
+    q = Sponsor.objects.filter(pk=pk) if request.user.is_staff else live_sponsors().filter(pk=pk)
+    s = q.first()
+    if not s or not s.logo:
+        return HttpResponse(status=404)
+    return HttpResponse(bytes(s.logo), content_type=s.logo_type, headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
 
 @api("POST")
@@ -349,7 +367,7 @@ def healthz(request):
 
 
 def privacy(request):
-    return render(request, "privacy.html", {"s": settings})
+    return render(request, "privacy_v1.html" if settings.POLICY_READY else "privacy.html", {"s": settings})
 
 
 @staff_member_required

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { call, ApiError } from "./api"; import { setUser, sync, refresh, app } from "./app.svelte"; import { TAGLINE } from "./brand"; import Logo from "./Logo.svelte";
+  import { call, ApiError } from "./api"; import { setUser, sync, refresh, app } from "./app.svelte"; import { TAGLINE } from "./brand"; import Logo from "./Logo.svelte"; import Sponsor from "./Sponsor.svelte";
   let { done }: { done?: () => void } = $props();
   let stage = $state<"email" | "code" | "signup">("email"), email = $state(app.user?.email ?? ""), code = $state(""), err = $state(""), busy = $state(false);
   let f = $state({ name: "", city: "", adult: false, account: false, heart: false, ads: false });
@@ -34,11 +34,12 @@
       <label class="check"><input type="checkbox" bind:checked={f.adult} required>Soy mayor de 18 años</label>
       <label class="check"><input type="checkbox" bind:checked={f.account} required><span>Autorizo guardar mi cuenta y mis recorridos según la <a href="/privacidad/" target="_blank">política de datos</a></span></label>
       <h2>Opcional</h2>
-      <label class="check"><input type="checkbox" bind:checked={f.heart}>Autorizo guardar mi pulso. Es un dato de salud y puedo usar la aplicación sin darlo</label>
+      <label class="check"><input type="checkbox" bind:checked={f.heart}>Autorizo guardar mi frecuencia cardiaca (pulso). Es un dato de salud y puedo usar la aplicación sin darlo</label>
       <label class="check"><input type="checkbox" bind:checked={f.ads}>Quiero recibir ofertas de ciclismo por correo</label>
       <button class="pri" disabled={busy}>Crear cuenta</button>
     </form>
   {/if}
   {#if err}<p class="err" role="alert">{err}</p>{/if}
+  <Sponsor signup />
 </main>
 <style>.brand{max-width:290px;margin:16px auto 14px}.tag{color:var(--acc);font-weight:600;margin:0 0 24px;text-align:center}main{max-width:440px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 20px 32px}form .pri{width:100%;margin-top:8px}</style>

@@ -18,5 +18,6 @@ urlpatterns = [
     path("api/rides/<uuid:client_id>", v.ride_detail),
     path("api/sponsor", v.sponsor),
     path("api/sponsor/<int:pk>/click", v.sponsor_click),
+    path("api/sponsor/<int:pk>/logo", v.sponsor_logo),
     path("api/client-error", v.client_error),
 ]

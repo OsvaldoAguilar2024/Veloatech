@@ -11,7 +11,7 @@ export type Field = { label: string; unit: string; group: string; needs: Needs; 
 const kmh = (v: number | null) => nf(v == null ? null : v * 3.6, 1);
 const per = (a: number, b: number) => (b > 0 ? a / b : null);
 const F = (label: string, unit: string, group: string, needs: Needs, get: Field["get"], hint?: string): Field => ({ label, unit, group, needs, get, hint });
-const V = "Velocidad y distancia", T = "Tiempo", P = "Potencia", C = "Cadencia y pulso", A = "Altitud", G = "Gráficos";
+const V = "Velocidad y distancia", T = "Tiempo", P = "Potencia", C = "Cadencia y frecuencia cardiaca (FC)", A = "Altitud", G = "Gráficos";
 const intensity = (c: Ctx) => { const x = normalized(c.L); return x == null ? null : x / c.ftp; };
 
 export const FIELDS: Record<string, Field> = {
@@ -43,9 +43,9 @@ export const FIELDS: Record<string, Field> = {
   kj: F("Trabajo", "kJ", P, "power", c => nf(c.L.p.n ? c.L.kj : null)),
   cad: F("Cadencia", "rpm", C, "cad", c => nf(c.n.cad), "Del sensor de cadencia o del potenciómetro"),
   cad_avg: F("Cad. promedio", "rpm", C, "cad", c => nf(mean(c.L.c))),
-  hr: F("Pulso", "ppm", C, "hr", c => nf(c.n.hr)),
-  hr_avg: F("Pulso promedio", "ppm", C, "hr", c => nf(mean(c.L.h))),
-  hr_max: F("Pulso máximo", "ppm", C, "hr", c => nf(c.L.h.n ? c.L.maxH : null)),
+  hr: F("Frec. cardiaca", "ppm", C, "hr", c => nf(c.n.hr)),
+  hr_avg: F("FC promedio", "ppm", C, "hr", c => nf(mean(c.L.h))),
+  hr_max: F("FC máxima", "ppm", C, "hr", c => nf(c.L.h.n ? c.L.maxH : null)),
   ele: F("Altitud", "m", A, "", c => nf(c.n.ele), "Del GPS"),
   asc: F("Ascenso", "m", A, "", c => nf(c.L.asc)),
   grade: F("Pendiente", "%", A, "", c => nf(grade(c.L), 1), "Aproximada, con la altitud del GPS"),
@@ -53,7 +53,7 @@ export const FIELDS: Record<string, Field> = {
   zones: { ...F("Tiempo en zonas", "", G, "power", () => ""), wide: true },
 };
 export const GROUPS = [V, T, P, C, A, G];
-export const NEEDS: Record<Needs, string> = { "": "", power: "Necesita potenciómetro", cad: "Necesita sensor de cadencia o potenciómetro", hr: "Necesita banda de pulso y tu permiso" };
+export const NEEDS: Record<Needs, string> = { "": "", power: "Necesita potenciómetro", cad: "Necesita sensor de cadencia o potenciómetro", hr: "Necesita banda de frecuencia cardiaca y tu permiso" };
 export const MAX_FIELDS = 10, MAX_SCREENS = 10;
 export const DEFAULTS: Screen[] = [
   { name: "Ruta", fields: ["speed", "dist", "time", "p3", "cad", "speed_avg", "asc"] },
