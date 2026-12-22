@@ -123,7 +123,7 @@ export async function finish() {
   while (saving) await new Promise(r => setTimeout(r, 30));
   await persist();
   if (pending.length) return; // No se pudo escribir: la salida sigue abierta.
-  if (L.moving < 10) { await db.clearActive(); app.live = null; app.track = []; say("La salida fue muy corta y no se guardó"); return; }
+  // Nunca se descarta sola: si no sirve, la persona la borra desde el resumen.
   const ride = toRide($state.snapshot(L) as Live, await db.loadPoints());
   await db.finishActive({ ...ride, uid: L.uid, synced: 0 });
   app.live = null; app.track = []; app.view = "history"; app.openRide = ride.client_id;

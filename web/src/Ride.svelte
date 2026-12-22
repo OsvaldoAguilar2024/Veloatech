@@ -39,7 +39,7 @@
   <p class="note">Mantén la pantalla encendida y la aplicación abierta mientras ruedas. Mira la pantalla solo cuando sea seguro.</p>
   <Sponsor />
 {:else}
-  <div class="status"><span class:on={n.acc != null && n.acc <= 35}>GPS</span>{#each slots as [s, name]}{#if app.sensors[s]}<span class:on={app.sensors[s]?.ok}>{name}</span>{/if}{/each}<span class:on={L.recording}>{L.recording ? "Grabando" : "En pausa"}</span></div>
+  <div class="status"><span class:on={n.acc != null && n.acc <= 35}>GPS</span>{#each slots as [s, name]}{#if app.sensors[s]}<span class:on={app.sensors[s]?.ok}>{name}</span>{/if}{/each}<span class:on={L.recording}>{!L.recording ? "En pausa" : (n.speed ?? 0) > .8 || (n.power ?? 0) > 0 ? "Grabando" : "Grabando, esperando movimiento"}</span></div>
   {#if app.dimRisk && L.recording}<p class="dim">Este celular puede apagar la pantalla. Quita el ahorro de batería y sube el tiempo de pantalla.</p>{/if}
   <div class="pages" bind:this={box} onscroll={() => { if (box) page = Math.round(box.scrollLeft / box.clientWidth); }}>
     {#each list as x, i}<section>{#if Math.abs(i - page) <= 1}<Grid fields={x.fields} {ctx} track={app.track} active={i === page} />{/if}</section>{/each}
@@ -48,7 +48,7 @@
   <div class="pager"><button aria-label="Pantalla anterior" disabled={page === 0} onclick={() => go(page - 1)}>‹</button><span><b>{list[page]?.name ?? "Sensores"}</b> {page + 1}/{list.length + 1}</span><button aria-label="Pantalla siguiente" disabled={page >= list.length} onclick={() => go(page + 1)}>›</button></div>
   <div class="ctl">
     <button class="pri" onclick={toggle}>{L.recording ? "Pausar" : "Seguir"}</button>
-    {#if L.recording}<button onclick={markLap}>Vuelta</button>{:else}<button class="bad" onclick={() => ask("¿Terminar y guardar la salida?", finish)}>Terminar</button>{/if}
+    {#if L.recording}<button onclick={markLap}>Vuelta</button>{:else}<button class="bad" onclick={() => ask("¿Terminar y guardar la salida? Si cancelas, sigue en pausa.", finish)}>Terminar</button>{/if}
   </div>
 {/if}
 <style>
