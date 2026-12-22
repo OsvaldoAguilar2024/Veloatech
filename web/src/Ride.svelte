@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Logo from "./Logo.svelte";
+  import Logo from "./Logo.svelte"; import Install from "./Install.svelte";
   import { app, toggle, markLap, finish, startGps, sensors, say, screens } from "./app.svelte"; import { bleSupported, type Slot } from "./ble";
   import { nf } from "./format"; import type { Ctx } from "./fields";
   import Grid from "./Grid.svelte";
@@ -29,6 +29,7 @@
 {/snippet}
 {#if !L}
   <div class="brand"><Logo /></div>
+  <Install card />
   <h1>Listo para rodar</h1>
   <div class="card"><b>GPS</b><p class:err={!!app.gpsError}>{app.gpsError || (n.acc == null ? "Buscando señal. Sal a cielo abierto." : n.acc > 35 ? `Señal débil, ±${nf(n.acc)} m` : `Señal lista, ±${nf(n.acc)} m`)}</p>{#if app.gpsError.startsWith("Activa")}<button onclick={startGps}>Activar ubicación</button>{/if}</div>
   {@render sensorPanel()}

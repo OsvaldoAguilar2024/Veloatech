@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, setMap, setUser, say, wipeLocal, dropHeart, sync } from "./app.svelte"; import { call } from "./api";
+  import { app, setMap, setUser, say, wipeLocal, dropHeart, sync } from "./app.svelte"; import { call } from "./api"; import Install from "./Install.svelte";
   let { ask }: { ask: (t: string, yes: () => void) => void } = $props();
   const u = app.user!; let f = $state({ name: u.name, city: u.city, ftp: u.ftp, wheel_mm: u.wheel_mm, weight_kg: u.weight_kg }), busy = $state(false);
   async function run(fn: () => Promise<void>) { busy = true; try { await fn(); } catch (e) { say((e as Error).message); } busy = false; }
@@ -18,6 +18,7 @@
   <button class="pri" disabled={busy}>Guardar</button>
 </form>
 <h2>Pantallas</h2><button onclick={() => (app.editing = true)}>Editar mis pantallas</button>
+<Install />
 <h2>Permisos</h2>
 <label class="check"><input type="checkbox" checked={app.user?.heart} onchange={e => consent("heart", e)}>Guardar mi pulso, que es un dato de salud</label>
 <label class="check"><input type="checkbox" checked={app.user?.ads} onchange={e => consent("ads", e)}>Recibir ofertas de ciclismo por correo</label>

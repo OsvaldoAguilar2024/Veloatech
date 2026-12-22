@@ -14,9 +14,18 @@ const cached = (): User | null => { try { return JSON.parse(localStorage.getItem
 export const app = $state({
   user: cached() as User | null, expired: false, view: "ride" as "ride" | "history" | "account", openRide: null as string | null, editing: false,
   live: null as Live | null, now: { t: Date.now(), speed: null, wheel: false, power: null, p3: null, p10: null, p30: null, cad: null, hr: null, acc: null, ele: null } as Now,
-  sensors: {} as Partial<Record<Slot, { name: string; ok: boolean }>>, gpsError: "", track: [] as [number, number][], here: null as [number, number] | null, map: mapPref(),
+  sensors: {} as Partial<Record<Slot, { name: string; ok: boolean }>>, gpsError: "", track: [] as [number, number][], here: null as [number, number] | null, map: mapPref(), canInstall: false,
   rides: [] as Row[], msg: "", dark: null as boolean | null,
 });
+// Chrome en Android avisa cuando se puede agregar el ícono con un botón.
+let prompt: any = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; app.canInstall = true; });
+addEventListener("appinstalled", () => { prompt = null; app.canInstall = false; });
+export async function install(): Promise<string> {
+  const p = prompt; if (!p) return "none";
+  prompt = null; app.canInstall = false;
+  try { await p.prompt(); return (await p.userChoice).outcome; } catch { return "none"; }
+}
 let msgT: ReturnType<typeof setTimeout>;
 export function say(t: string) { app.msg = t; clearTimeout(msgT); msgT = setTimeout(() => (app.msg = ""), 5000); }
 export function setUser(u: User | null) {
