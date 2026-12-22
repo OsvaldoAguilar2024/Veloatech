@@ -22,3 +22,11 @@ function paint() { cells.forEach((b, i) => { const v = F[i][1](); b.textContent 
 for (let i = 1; i <= 10; i++) { const b = document.createElement("button"); b.type = "button"; b.textContent = i; b.setAttribute("aria-label", i + (i === 1 ? " dato" : " datos")); b.onclick = () => { n = i; build(); }; nums.append(b); }
 build();
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(() => { if (!document.hidden) { t++; d += .0087; paint(); } }, 1000);
+
+// El ciclista avanza por el mapa ilustrado.
+const ruta = document.getElementById("ruta"), yo = document.getElementById("yo"), largo = ruta.getTotalLength();
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  let visible = false, x = largo * .35, antes = 0;
+  const mover = h => { if (!visible) return; x += Math.min(h - antes, 60) * .012; antes = h; if (x > largo + 40) x = largo * .15; const d = Math.min(x, largo), p = ruta.getPointAtLength(d); ruta.style.strokeDasharray = `${d} ${largo}`; yo.setAttribute("cx", p.x); yo.setAttribute("cy", p.y); requestAnimationFrame(mover); };
+  new IntersectionObserver(e => { const v = e[0].isIntersecting; if (v && !visible) { visible = true; antes = performance.now(); requestAnimationFrame(mover); } visible = v; }).observe(ruta.ownerSVGElement);
+}
