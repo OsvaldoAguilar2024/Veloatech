@@ -2,6 +2,8 @@
 
 `web/`: TypeScript + Svelte, funciona sin datos. `server/`: Django + Postgres. Un solo contenedor sirve ambos.
 
+`landing/`: página de presentación (HTML estático con Caddy), servicio aparte en Railway.
+
 ## Desarrollo
 
 ```sh

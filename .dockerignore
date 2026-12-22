@@ -4,3 +4,4 @@ __pycache__/
 staticfiles/
 *.sqlite3
 .env
+landing/
