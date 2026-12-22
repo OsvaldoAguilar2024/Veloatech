@@ -2,6 +2,7 @@
 import hashlib
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
@@ -24,7 +25,7 @@ if not SECRET_KEY:
 APP_NAME = env("APP_NAME", "VelOAtech")
 LEGAL_NAME = env("LEGAL_NAME", "OATech")
 CONTACT_EMAIL = env("CONTACT_EMAIL", "[correo por definir]")
-POLICY_VERSION = "2026-12-borrador"
+POLICY_VERSION = "2026-12-mapa-borrador"
 
 _railway = env("RAILWAY_PUBLIC_DOMAIN")
 ALLOWED_HOSTS = csv("ALLOWED_HOSTS") + ([_railway] if _railway else []) + ["healthcheck.railway.app"]
@@ -80,8 +81,14 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = not DEBUG
 SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
 SECURE_HSTS_SECONDS = 0 if DEBUG else 60 * 60 * 24 * 30
+# Mapa de calles. Vacío lo apaga. Para cambiar de proveedor basta con estas dos variables.
+MAP_URL = env("MAP_URL", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+MAP_CREDIT = env("MAP_CREDIT", "© OpenStreetMap")
+_map = urlsplit(MAP_URL)
+MAP_ORIGIN = f"{_map.scheme}://{_map.netloc.replace('{s}', '*')}" if MAP_URL else ""
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"  # OpenStreetMap exige saber qué sitio pide el mapa
 SECURE_CSP = {
-    "default-src": [CSP.SELF], "img-src": [CSP.SELF, "data:"],
+    "default-src": [CSP.SELF], "img-src": [CSP.SELF, "data:"] + ([MAP_ORIGIN] if MAP_ORIGIN else []),
     "style-src": [CSP.SELF, CSP.UNSAFE_INLINE], "object-src": [CSP.NONE],
     "base-uri": [CSP.SELF], "frame-ancestors": [CSP.NONE],
 }

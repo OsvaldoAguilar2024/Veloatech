@@ -104,6 +104,13 @@ class Api(TestCase):
         self.assertEqual(self.post("me", {"weight_kg": 70}, "patch").json()["user"]["weight_kg"], 70)
         self.assertIsNone(self.post("me", {"weight_kg": None}, "patch").json()["user"]["weight_kg"])
 
+    def test_map_headers(self):
+        self.signup()
+        r = self.client.get("/api/me")
+        self.assertIn("openstreetmap.org", r.json()["user"]["map_url"])
+        self.assertIn("https://tile.openstreetmap.org", r["Content-Security-Policy"])
+        self.assertEqual(r["Referrer-Policy"], "strict-origin-when-cross-origin")
+
     def test_csrf(self):
         c = self.client_class(enforce_csrf_checks=True)
         self.assertEqual(self.post("auth/start", {"email": "a@x.co"}, c=c).status_code, 403)

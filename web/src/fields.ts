@@ -49,7 +49,7 @@ export const FIELDS: Record<string, Field> = {
   ele: F("Altitud", "m", A, "", c => nf(c.n.ele), "Del GPS"),
   asc: F("Ascenso", "m", A, "", c => nf(c.L.asc)),
   grade: F("Pendiente", "%", A, "", c => nf(grade(c.L), 1), "Aproximada, con la altitud del GPS"),
-  trace: { ...F("Recorrido", "", G, "", () => ""), wide: true },
+  trace: { ...F("Mapa", "", G, "", () => "", "Mapa de calles y recorrido"), wide: true },
   zones: { ...F("Tiempo en zonas", "", G, "power", () => ""), wide: true },
 };
 export const GROUPS = [V, T, P, C, A, G];

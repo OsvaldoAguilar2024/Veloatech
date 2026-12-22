@@ -77,7 +77,8 @@ def text(data, key, limit, required=True):
 def user_json(u):
     return {"id": u.pk, "email": u.email, "name": u.name, "city": u.city, "ftp": u.ftp, "wheel_mm": u.wheel_mm,
             "weight_kg": u.weight_kg, "screens": u.screens,
-            "heart": u.allows("heart"), "ads": u.allows("ads"), "staff": u.is_staff}
+            "heart": u.allows("heart"), "ads": u.allows("ads"), "staff": u.is_staff,
+            "map_url": settings.MAP_URL, "map_credit": settings.MAP_CREDIT}
 
 
 def clean_screens(v):

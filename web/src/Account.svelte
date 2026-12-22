@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, setUser, say, wipeLocal, dropHeart, sync } from "./app.svelte"; import { call } from "./api";
+  import { app, setMap, setUser, say, wipeLocal, dropHeart, sync } from "./app.svelte"; import { call } from "./api";
   let { ask }: { ask: (t: string, yes: () => void) => void } = $props();
   const u = app.user!; let f = $state({ name: u.name, city: u.city, ftp: u.ftp, wheel_mm: u.wheel_mm, weight_kg: u.weight_kg }), busy = $state(false);
   async function run(fn: () => Promise<void>) { busy = true; try { await fn(); } catch (e) { say((e as Error).message); } busy = false; }
@@ -21,6 +21,7 @@
 <h2>Permisos</h2>
 <label class="check"><input type="checkbox" checked={app.user?.heart} onchange={e => consent("heart", e)}>Guardar mi pulso, que es un dato de salud</label>
 <label class="check"><input type="checkbox" checked={app.user?.ads} onchange={e => consent("ads", e)}>Recibir ofertas de ciclismo por correo</label>
+<label class="check" style="margin-top:16px"><input type="checkbox" checked={app.map} onchange={e => setMap(e.currentTarget.checked)}>Mostrar el mapa de calles. Usa datos móviles; sin él se ve solo la línea del recorrido</label>
 <h2>Colores</h2><div class="row">{#each [["Automática", null], ["Clara", false], ["Oscura", true]] as [t, v]}<button aria-pressed={app.dark === v} class:pri={app.dark === v} onclick={() => { app.dark = v as boolean | null; try { localStorage.setItem("dark", JSON.stringify(v)); } catch { /* */ } }}>{t}</button>{/each}</div>
 <h2>Tus datos</h2><p><a href="/privacidad/" target="_blank">Política de datos</a>{#if u.staff}{" · "}<a href="/panel/">Panel del piloto</a>{/if}</p>
 <div class="row"><button onclick={data} disabled={busy}>Descargar mis datos</button><button onclick={out} disabled={busy}>Cerrar sesión</button></div>

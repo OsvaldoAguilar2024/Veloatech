@@ -5,14 +5,16 @@ import { Sensors, type Key, type Slot } from "./ble";
 import * as db from "./db";
 import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
 
-export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean };
+export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; map_url?: string; map_credit?: string };
+function mapPref() { try { return localStorage.getItem("map") !== "0"; } catch { return true; } }
+export function setMap(on: boolean) { app.map = on; try { localStorage.setItem("map", on ? "1" : "0"); } catch { /* */ } }
 type Row = Omit<Ride, "points"> & { synced: boolean; rejected?: string };
 const cached = (): User | null => { try { return JSON.parse(localStorage.getItem("user") ?? "null"); } catch { return null; } };
 
 export const app = $state({
   user: cached() as User | null, expired: false, view: "ride" as "ride" | "history" | "account", openRide: null as string | null, editing: false,
   live: null as Live | null, now: { t: Date.now(), speed: null, wheel: false, power: null, p3: null, p10: null, p30: null, cad: null, hr: null, acc: null, ele: null } as Now,
-  sensors: {} as Partial<Record<Slot, { name: string; ok: boolean }>>, gpsError: "", track: [] as [number, number][],
+  sensors: {} as Partial<Record<Slot, { name: string; ok: boolean }>>, gpsError: "", track: [] as [number, number][], here: null as [number, number] | null, map: mapPref(),
   rides: [] as Row[], msg: "", dark: null as boolean | null,
 });
 let msgT: ReturnType<typeof setTimeout>;
@@ -50,7 +52,7 @@ export function startGps() {
       const dt = prevFix ? (pos.t - prevFix.t) / 1000 : 0;
       v = prevFix && dt > .5 && dt < 6 ? hav(prevFix, pos) / dt : 0;
     }
-    prevFix = pos; put("gps", v > .8 ? v : 0); put("pos", pos);
+    prevFix = pos; app.here = [pos.lat, pos.lon]; put("gps", v > .8 ? v : 0); put("pos", pos);
   }, e => {
     app.gpsError = e.code === 1 ? "Activa el permiso de ubicación para medir velocidad y recorrido" : "Buscando señal GPS";
     if (e.code === 1) { navigator.geolocation.clearWatch(watch!); watch = null; }
