@@ -14,7 +14,7 @@
     if (!el || !url) return;
     const box = el, src = url, gestures = !live; // En ruta el dedo cambia de pantalla; el mapa sigue solo al ciclista.
     return untrack(() => {
-      const m = L.map(box, { preferCanvas: true, zoomControl: false, attributionControl: false, dragging: gestures, touchZoom: gestures, scrollWheelZoom: false, doubleClickZoom: gestures, boxZoom: false, keyboard: gestures, zoomAnimation: gestures, fadeAnimation: false, maxZoom: 19 });
+      const m = L.map(box, { zoomControl: false, attributionControl: false, dragging: gestures, touchZoom: gestures, scrollWheelZoom: false, doubleClickZoom: gestures, boxZoom: false, keyboard: gestures, zoomAnimation: gestures, fadeAnimation: false, maxZoom: 19 });
       L.control.attribution({ prefix: false }).addTo(m);
       L.control.zoom({ position: "topright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(m);
       const credit = document.createElement("span"); credit.textContent = app.user?.map_credit ?? "";
