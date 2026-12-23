@@ -53,7 +53,7 @@
   <header><div class="brand"><Logo /></div><button class="av" aria-label="Mi cuenta" onclick={() => (app.view = "account")}>{(app.user?.name ?? "").trim().split(/\s+/).slice(0, 2).map(x => x[0]).join("").toUpperCase() || "?"}</button></header>
   {#if app.rides.some(r => !r.synced && !r.rejected)}<button class="pend" onclick={() => (app.view = "history")}>Tienes una salida guardada en el celular, sin subir. Tócala para verla.</button>{/if}
   {#if !hush && lacksNew(own)}<div class="card news"><b>Hay pantallas nuevas con gráficos</b><p>Tacómetro de velocidad, montaña del ascenso y zonas de FC por colores. Las tuyas no se borran.</p><div class="row"><button class="pri" onclick={addNew}>Agregarlas</button><button onclick={quiet}>Ahora no</button></div></div>{/if}
-  <h1>Listo para rodar</h1>
+  <div class="hd"><h1>Listo para rodar</h1><button class="pri" aria-label="Iniciar salida" onclick={toggle}><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l16 9-16 9z" fill="currentColor" /></svg>Iniciar<span>&nbsp;salida</span></button></div>
   <p class="note sub">{ok ? "Todo preparado para tu salida" : "Ya casi: falta la señal del GPS"}</p>
   <div class="card gps" class:ok>
     <div class="gp"><span class="ci"><Icon n="gps" size={26} /></span><div><b>GPS</b><p class:err={!!app.gpsError}>{app.gpsError || (n.acc == null ? "Buscando señal. Sal a cielo abierto." : `${ok ? "Señal lista" : "Señal débil"}, ±${nf(n.acc)} m`)}{#if !app.gpsError && n.acc != null}<span class="bars" aria-hidden="true">{#each [5, 8, 11, 15] as h, i}<i class:f={i < bars} style="height:{h}px"></i>{/each}</span>{/if}</p></div>
@@ -92,6 +92,7 @@
   .dim{margin:0 0 6px;padding:6px 10px;border:1px solid var(--bad);border-radius:8px;font-size:14px}.pend{width:100%;margin-top:8px;border-color:var(--acc);text-align:left}
   header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px}.brand{width:min(210px,62%)}
   .av{flex:none;width:48px;height:48px;border-radius:50%;padding:0;background:color-mix(in srgb,var(--btn) 14%,var(--card));color:var(--acc)}h1{font-size:27px;margin:4px 0 0}.sub{margin:2px 0 12px;font-size:15px}
+  .hd{display:flex;align-items:center;justify-content:space-between;gap:10px}.hd h1{margin:0}.hd button{flex:none;display:flex;align-items:center;padding:8px 14px}.hd svg{margin-right:7px}@media (max-width:389px){.hd h1{font-size:24px}.hd span{display:none}}
   .news{margin-bottom:12px;border-color:var(--acc)}.news p{margin:4px 0 10px}
   .gps{padding:0 14px}.gps.ok{border-color:light-dark(#8fcf9f,#3f8a55);box-shadow:0 3px 12px light-dark(#2f8a3f26,#0000)}.gp{display:flex;align-items:center;gap:12px;padding:14px 0}.gp>div{flex:1;min-width:0}.gp b{font-size:19px}.gp p{margin:0!important;color:var(--mut)}.gp p.err{color:var(--bad)}
   .ci{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:light-dark(#e6ebf0,#26343e);color:light-dark(#40505c,#c3d0da)}.ok .ci,.sensor.on .ci{background:light-dark(#dcf3e2,#1d3f2a);color:light-dark(#22753a,#7fdc9b)}
