@@ -83,6 +83,15 @@ export const climbScreen = (heart: boolean): Screen => ({ name: "Subida", fields
 /** Aparece sola cuando se conecta un potenciómetro. */
 export const POWER_SCREEN: Screen = { name: "Potencia", fields: ["p3", "p_avg", "np", "zone", "kj", "zones"] };
 
+/** ¿Le faltan las pantallas con gráficos? Solo pasa si las personalizó antes de que existieran. */
+export const lacksNew = (s: Screen[]) => s.length > 0 && !s.some(x => x.fields.some(f => f.endsWith("_g")));
+/** Suma OATech y Sensores al comienzo sin borrar nada. null si no caben. */
+export function withNew(s: Screen[]): Screen[] | null {
+  const add = DEFAULTS.slice(0, 2);
+  if (s.length + add.length > MAX_SCREENS) return null;
+  return [...structuredClone(add), ...s.map(x => (add.some(a => a.name === x.name) ? { ...x, name: `${x.name} anterior`.slice(0, 20) } : x))];
+}
+
 /** Qué casillas ocupan todo el ancho, para llenar la pantalla sin huecos según la cantidad de datos. */
 export function wideCells(fields: string[]): boolean[] {
   const n = fields.length;

@@ -37,7 +37,7 @@ describe("salida", () => {
   it("distancia conocida", () => expect(haversine(pos(0, 0), pos(1000, 0))).toBeCloseTo(1000, 0));
 });
 
-import { FIELDS, DEFAULTS, POWER_SCREEN, wideCells, type Ctx } from "./fields";
+import { FIELDS, DEFAULTS, POWER_SCREEN, lacksNew, withNew, wideCells, type Ctx } from "./fields";
 import { grade, lap } from "./engine";
 describe("pantallas", () => {
   it("llena la pantalla sin huecos con 1 a 10 datos", () => {
@@ -47,6 +47,12 @@ describe("pantallas", () => {
     }
   });
   it("los datos originales existen", () => [...DEFAULTS, POWER_SCREEN].forEach(s => s.fields.forEach(f => expect(FIELDS[f]).toBeTruthy())));
+  it("suma las pantallas nuevas sin borrar las de la persona", () => {
+    const mine = [{ name: "OATech", fields: ["speed", "dist"] }, { name: "Mía", fields: ["time"] }], n = withNew(mine)!;
+    expect(lacksNew(mine)).toBe(true); expect(lacksNew(n)).toBe(false); expect(lacksNew([])).toBe(false);
+    expect(n.map(s => s.name)).toEqual(["OATech", "Sensores", "OATech anterior", "Mía"]); expect(n.slice(2).map(s => s.fields)).toEqual(mine.map(s => s.fields));
+    expect(withNew(Array(9).fill(mine[1]))).toBeNull();
+  });
   it("la primera pantalla no necesita sensores", () => DEFAULTS[0].fields.forEach(f => expect(FIELDS[f].needs).toBe("")));
   it("calcula los datos derivados", () => {
     const L = newLive("a", 1, 0);

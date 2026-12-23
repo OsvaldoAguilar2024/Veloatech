@@ -1,8 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import Logo from "./Logo.svelte"; import Install from "./Install.svelte"; import Sponsor from "./Sponsor.svelte";
-  import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
-  import { hms, nf } from "./format"; import { climbScreen, type Ctx } from "./fields"; import { nav } from "./paths.svelte"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import { VERSION } from "./version";
+  import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
+  import { hms, nf } from "./format"; import { climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { nav } from "./paths.svelte"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import { VERSION } from "./version";
   import Grid from "./Grid.svelte";
   const L = $derived(app.live), n = $derived(app.now), own = $derived(screens());
   // La pantalla Subida se suma sola cuando la ruta cargada tiene subidas.
@@ -10,6 +10,10 @@
   const ctx = $derived<Ctx>({ L: L!, n, ftp: app.user?.ftp ?? 200, kg: app.user?.weight_kg ?? null, maxHr: app.user?.heart ? app.user?.max_hr : null, r: nav.path ? { path: nav.path, pos: nav.pos, climb: nav.climb >= 0 ? nav.path.climbs[nav.climb] : null, v: nav.v } : null });
   const ok = $derived(!app.gpsError && n.acc != null && n.acc <= 35), bars = $derived(!ok ? (n.acc == null ? 0 : 1) : n.acc! <= 6 ? 4 : n.acc! <= 12 ? 3 : 2);
   let route = $state(false);
+  const seen = () => { try { return localStorage.getItem("news-graphs") === "1"; } catch { return false; } };
+  let hush = $state(seen());
+  const quiet = () => { hush = true; try { localStorage.setItem("news-graphs", "1"); } catch { /* */ } };
+  function addNew() { const s = withNew($state.snapshot(own) as Screen[]); if (!s) return say("Ya tienes 10 pantallas. Borra una o dos y vuelve a intentar"); saveScreens(s); quiet(); say("Listo: OATech y Sensores quedaron de primeras"); }
   const slots: [Slot, string][] = [["power", "Potencia"], ["csc", "Cadencia"], ["spd", "Velocidad"], ["hr", "Frec. cardiaca"]];
   let page = $state(0), box = $state<HTMLElement>(), busy = $state<Slot | null>(null);
   $effect(() => { startGps(); });
@@ -48,6 +52,7 @@
 {#if !L}
   <header><div class="brand"><Logo /></div><button class="av" aria-label="Mi cuenta" onclick={() => (app.view = "account")}>{(app.user?.name ?? "").trim().split(/\s+/).slice(0, 2).map(x => x[0]).join("").toUpperCase() || "?"}</button></header>
   {#if app.rides.some(r => !r.synced && !r.rejected)}<button class="pend" onclick={() => (app.view = "history")}>Tienes una salida guardada en el celular, sin subir. Tócala para verla.</button>{/if}
+  {#if !hush && lacksNew(own)}<div class="card news"><b>Hay pantallas nuevas con gráficos</b><p>Tacómetro de velocidad, montaña del ascenso y zonas de FC por colores. Las tuyas no se borran.</p><div class="row"><button class="pri" onclick={addNew}>Agregarlas</button><button onclick={quiet}>Ahora no</button></div></div>{/if}
   <h1>Listo para rodar</h1>
   <p class="note sub">{ok ? "Todo preparado para tu salida" : "Ya casi: falta la señal del GPS"}</p>
   <div class="card gps" class:ok>
@@ -87,6 +92,7 @@
   .dim{margin:0 0 6px;padding:6px 10px;border:1px solid var(--bad);border-radius:8px;font-size:14px}.pend{width:100%;margin-top:8px;border-color:var(--acc);text-align:left}
   header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px}.brand{width:min(210px,62%)}
   .av{flex:none;width:48px;height:48px;border-radius:50%;padding:0;background:color-mix(in srgb,var(--btn) 14%,var(--card));color:var(--acc)}h1{font-size:27px;margin:4px 0 0}.sub{margin:2px 0 12px;font-size:15px}
+  .news{margin-bottom:12px;border-color:var(--acc)}.news p{margin:4px 0 10px}
   .gps{padding:0 14px}.gps.ok{border-color:light-dark(#8fcf9f,#3f8a55);box-shadow:0 3px 12px light-dark(#2f8a3f26,#0000)}.gp{display:flex;align-items:center;gap:12px;padding:14px 0}.gp>div{flex:1;min-width:0}.gp b{font-size:19px}.gp p{margin:0!important;color:var(--mut)}.gp p.err{color:var(--bad)}
   .ci{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:light-dark(#e6ebf0,#26343e);color:light-dark(#40505c,#c3d0da)}.ok .ci,.sensor.on .ci{background:light-dark(#dcf3e2,#1d3f2a);color:light-dark(#22753a,#7fdc9b)}
   .chip{flex:none;border-radius:99px;padding:4px 11px;font-size:14px;font-weight:600;background:light-dark(#e6ebf0,#26343e)}.ok .chip{background:light-dark(#dcf3e2,#1d3f2a);color:light-dark(#1d6632,#8fe3a8)}.bars{display:inline-flex;gap:2px;align-items:end;margin-left:8px;height:15px}.bars i{width:4px;border-radius:1px;background:var(--line)}.bars .f{background:light-dark(#2f9a4a,#5fce7f)}

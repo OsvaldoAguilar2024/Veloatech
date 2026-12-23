@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, saveScreens, screens } from "./app.svelte"; import { newLive } from "./engine"; import { DEFAULTS, FIELDS, GROUPS, MAX_FIELDS, MAX_SCREENS, NEEDS, TWIN, type Ctx, type Screen } from "./fields"; import Grid from "./Grid.svelte"; import { sample } from "./sample";
+  import { app, saveScreens, say, screens } from "./app.svelte"; import { newLive } from "./engine"; import { DEFAULTS, FIELDS, GROUPS, MAX_FIELDS, MAX_SCREENS, NEEDS, TWIN, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import Grid from "./Grid.svelte"; import { sample } from "./sample";
   let { ask }: { ask: (t: string, yes: () => void) => void } = $props();
   let list = $state<Screen[]>($state.snapshot(screens()) as Screen[]), cur = $state(0), sel = $state(-1), adding = $state(false), picker = $state<HTMLDialogElement>();
   const s = $derived(list[cur]);
@@ -19,6 +19,7 @@
 </script>
 <div class="top"><h1>Mis pantallas</h1><button class="pri" onclick={() => { save(); app.editing = false; }}>Listo</button></div>
 <div class="tabs">{#each list as x, i}<button aria-pressed={i === cur} class:on={i === cur} onclick={() => { cur = i; sel = -1; }}>{x.name || "Sin nombre"}</button>{/each}{#if list.length < MAX_SCREENS}<button onclick={create}>+ Nueva</button>{/if}</div>
+{#if lacksNew(list)}<button class="twin" onclick={() => { const n = withNew($state.snapshot(list) as Screen[]); if (!n) return say("Ya tienes 10 pantallas. Borra una o dos y vuelve a intentar"); list = n; cur = 0; sel = -1; save(); }}>Agregar las pantallas nuevas con gráficos</button>{/if}
 <div class="count"><span>Datos en esta pantalla</span><button aria-label="Quitar un dato" disabled={s.fields.length <= 1} onclick={less}>−</button><b>{s.fields.length}</b><button aria-label="Agregar un dato" disabled={s.fields.length >= MAX_FIELDS} onclick={() => open(true)}>+</button></div>
 <div class="prev"><Grid fields={s.fields} {ctx} {track} selected={sel} onpick={i => (sel = sel === i ? -1 : i)} onswap={swap} /></div>
 {#if sel >= 0 && FIELDS[s.fields[sel]]}
