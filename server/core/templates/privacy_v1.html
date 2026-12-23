@@ -7,7 +7,8 @@
 <li><strong>Responsable:</strong> OA Tech (oatech.com.co, línea/producto VelOAtech)</li>
 <li><strong>Razón social y NIT:</strong> {{ s.LEGAL_ENTITY }}</li>
 <li><strong>Domicilio principal:</strong> {{ s.LEGAL_ADDRESS }}</li>
-<li><strong>Canal de privacidad y PQRS:</strong> <a href="mailto:privacidad@oatech.com.co">privacidad@oatech.com.co</a></li>
+{% if s.LEGAL_PHONE %}<li><strong>Teléfono:</strong> {{ s.LEGAL_PHONE }}</li>
+{% endif %}<li><strong>Canal de privacidad y PQRS:</strong> <a href="mailto:privacidad@oatech.com.co">privacidad@oatech.com.co</a></li>
 <li><strong>Contacto general de soporte:</strong> <a href="mailto:contacto@oatech.com.co">contacto@oatech.com.co</a></li>
 </ul>
 <h2>2. Alcance y Principios</h2>
