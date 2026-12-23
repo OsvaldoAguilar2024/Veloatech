@@ -3,7 +3,7 @@
   import Logo from "./Logo.svelte"; import Install from "./Install.svelte"; import Sponsor from "./Sponsor.svelte";
   import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
   import { hms, nf } from "./format"; import { climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { nav } from "./paths.svelte"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import { VERSION } from "./version";
-  import Grid from "./Grid.svelte";
+  import Grid from "./Grid.svelte"; import { autoName } from "./engine";
   const L = $derived(app.live), n = $derived(app.now), own = $derived(screens());
   // La pantalla Subida se suma sola cuando la ruta cargada tiene subidas.
   const auto = $derived(!!nav.path?.climbs.length && !own.some(s => s.fields.includes("climb"))), list = $derived(auto ? [...own, climbScreen(!!app.sensors.hr)] : own);
@@ -33,7 +33,7 @@
     else if (was >= 0 && nav.pos && !nav.pos.off) { if (from >= 0 && page === k) go(from); from = -1; say("Terminaste la subida"); }
     was = c;
   }); });
-  let end = $state<HTMLDialogElement>(), sure = $state(false), mem = $state(remembered());
+  let end = $state<HTMLDialogElement>(), sure = $state(false), title = $state(""), mem = $state(remembered());
   const close = () => end?.close(), short = $derived(!!L && (L.dist < 500 || L.moving < 120));
   const forget = (s: Slot) => { sensors.forget(s); mem = remembered(); };
   const go = (i: number) => box?.scrollTo({ left: i * box.clientWidth, behavior: "smooth" });
@@ -78,13 +78,15 @@
   <div class="pager"><button aria-label="Pantalla anterior" disabled={page === 0} onclick={() => go(page - 1)}>‹</button><span><b>{list[page]?.name ?? "Sensores"}</b> {page + 1}/{list.length + 1}</span><button aria-label="Pantalla siguiente" disabled={page >= list.length} onclick={() => go(page + 1)}>›</button></div>
   <div class="ctl">
     <button class="pri" onclick={toggle}>{L.recording ? "Pausar" : "Seguir"}</button>
-    {#if L.recording}<button onclick={markLap}>Vuelta</button>{:else}<button class="bad" onclick={() => { sure = false; end?.showModal(); }}>Terminar</button>{/if}
+    {#if L.recording}<button onclick={markLap}>Vuelta</button>{:else}<button class="bad" onclick={() => { sure = false; title ||= nav.path && !nav.path.id.startsWith("r-") ? nav.path.name : ""; end?.showModal(); }}>Terminar</button>{/if}
   </div>
   <dialog bind:this={end} class="end">
     {#if sure}<h2>¿Descartar esta salida?</h2><p>Se borran {nf(L.dist / 1000, 2)} km y {hms(L.moving)}. No se puede recuperar.</p>
-      <button class="bad" onclick={() => { close(); void discard(); }}>Sí, descartar</button><button onclick={() => (sure = false)}>No, volver</button>
+      <button class="bad" onclick={() => { title = ""; close(); void discard(); }}>Sí, descartar</button><button onclick={() => (sure = false)}>No, volver</button>
     {:else}<h2>Terminar salida</h2><p>{nf(L.dist / 1000, 2)} km en {hms(L.moving)}.{short ? " Es muy corta: puedes guardarla o descartarla." : ""}</p>
-      <button class="pri" onclick={() => { close(); void finish(); }}>Guardar salida</button><button onclick={close}>Volver, sigue en pausa</button><button class="bad" onclick={() => (sure = true)}>Descartar</button>{/if}
+      <label>Nombre<input bind:value={title} maxlength="80" placeholder={autoName(L.start)} enterkeyhint="done" onkeydown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}></label>
+      <!-- svelte-ignore a11y_autofocus -->
+      <button class="pri" autofocus onclick={() => { const t = title; title = ""; close(); void finish(t); }}>Guardar salida</button><button onclick={close}>Volver, sigue en pausa</button><button class="bad" onclick={() => (sure = true)}>Descartar</button>{/if}
   </dialog>
 {/if}
 <style>

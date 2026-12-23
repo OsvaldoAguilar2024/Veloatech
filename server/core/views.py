@@ -321,7 +321,7 @@ def rides(request):
     return JsonResponse({"ok": True}, status=201 if created else 200)
 
 
-@api("GET", "DELETE")
+@api("GET", "PATCH", "DELETE")
 def ride_detail(request, client_id):
     r = request.user.rides.filter(client_id=client_id).first()
     if request.method == "DELETE":
@@ -330,6 +330,10 @@ def ride_detail(request, client_id):
         return {"ok": True}
     if not r:
         raise Bad("No encontramos esa salida", 404)
+    if request.method == "PATCH":
+        r.name = text(request.data, "name", 80)
+        r.save(update_fields=["name"])
+        return {"ride": ride_json(r)}
     return {"ride": ride_json(r, True)}
 
 

@@ -198,3 +198,17 @@ class Api(TestCase):
         self.assertEqual(patch(300).status_code, 400)
         self.assertIsNone(self.post("me/consents", {"kind": "heart", "granted": False}).json()["user"]["max_hr"])
         self.assertIsNone(User.objects.get().max_hr)
+
+    def test_rename_ride(self):
+        self.signup()
+        r = self.ride()
+        self.post("rides", r)
+        url = f"/api/rides/{r['client_id']}"
+        patch = lambda v: self.client.patch(url, json.dumps({"name": v}), content_type="application/json")
+        self.assertEqual(patch(" Alto de Patios ").json()["ride"]["name"], "Alto de Patios")
+        self.assertEqual(self.client.get("/api/rides").json()["rides"][0]["name"], "Alto de Patios")
+        for bad in ("", "x" * 81, None):
+            self.assertEqual(patch(bad).status_code, 400)
+        self.client.logout()
+        self.signup("otra@x.co")
+        self.assertEqual(patch("Ajena").status_code, 404)

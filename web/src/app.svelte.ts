@@ -127,7 +127,7 @@ export function toggle() {
   if (app.live.recording) void awake(); else lock?.release?.();
 }
 export function markLap() { if (app.live) { const x = lap(app.live); say(`Vuelta ${app.live.laps.length}: ${(x.m / 1000).toFixed(2).replace(".", ",")} km`); void persist(); } }
-export async function finish() {
+export async function finish(name = "") {
   const L = app.live;
   if (!L) return;
   L.recording = false; lock?.release?.();
@@ -136,6 +136,7 @@ export async function finish() {
   if (pending.length) return; // No se pudo escribir: la salida sigue abierta.
   // Nunca se descarta sola: si no sirve, la persona la borra desde el resumen.
   const ride = toRide($state.snapshot(L) as Live, await db.loadPoints());
+  ride.name = name.trim().slice(0, 80) || ride.name;
   await db.finishActive({ ...ride, uid: L.uid, synced: 0 });
   app.live = null; app.track = []; app.view = "history"; app.openRide = ride.client_id;
   await refresh(); void sync();
@@ -198,6 +199,17 @@ export async function loadRide(id: string): Promise<Ride> {
   const { ride } = await call<{ ride: Ride }>("GET", "rides/" + id);
   await db.putRide({ ...ride, uid: app.user!.id, synced: 1 });
   return ride;
+}
+/** Cambia el nombre. Si ya está en la cuenta necesita internet; si no, sube con el nombre nuevo. */
+export async function renameRide(id: string, name: string) {
+  name = name.trim().slice(0, 80);
+  if (!name) throw new Error("Escribe un nombre");
+  while (syncing) await new Promise(r => setTimeout(r, 100)); // Que una subida en curso no lo pise.
+  const r = await db.getRide(id);
+  if (!r || r.synced) await call("PATCH", "rides/" + id, { name });
+  if (r) await db.putRide({ ...r, name });
+  app.rides = app.rides.map(x => (x.client_id === id ? { ...x, name } : x));
+  void sync();
 }
 export async function removeRide(id: string) {
   const r = await db.getRide(id);

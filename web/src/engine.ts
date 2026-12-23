@@ -95,11 +95,12 @@ export type Ride = {
   summary: { avg_power?: number; np?: number; max_power?: number; kj?: number; avg_cad?: number; avg_hr?: number; max_speed?: number; zones?: number[]; laps?: { s: number; m: number }[] };
   points?: Point[];
 };
+export const autoName = (t: number) => { const h = new Date(t).getHours(); return h < 12 ? "Salida de la mañana" : h < 18 ? "Salida de la tarde" : "Salida de la noche"; };
 export function toRide(L: Live, points: Point[]): Ride {
   while (points.length > 60000) points = points.filter((_, i) => i % 2 === 0);
-  const h = new Date(L.start).getHours(), r = (v: number | null) => (v == null ? undefined : Math.round(v));
+  const r = (v: number | null) => (v == null ? undefined : Math.round(v));
   return {
-    client_id: L.id, name: h < 12 ? "Salida de la mañana" : h < 18 ? "Salida de la tarde" : "Salida de la noche",
+    client_id: L.id, name: autoName(L.start),
     started_at: L.start, moving_s: Math.round(L.moving), gap_s: Math.round(L.gap), distance_m: Math.round(L.dist), ascent_m: Math.round(L.asc),
     summary: { avg_power: r(mean(L.p)), np: r(normalized(L)), max_power: L.p.n ? r(L.maxP) : undefined, kj: L.p.n ? r(L.kj) : undefined,
       avg_cad: r(mean(L.c)), avg_hr: r(mean(L.h)), max_speed: Math.min(60, Math.round(L.maxS * 100) / 100), zones: L.p.n ? L.zones.map(Math.round) : [], laps: L.laps },
