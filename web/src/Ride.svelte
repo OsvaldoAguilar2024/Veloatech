@@ -2,12 +2,14 @@
   import { untrack } from "svelte";
   import Logo from "./Logo.svelte"; import Install from "./Install.svelte"; import Sponsor from "./Sponsor.svelte";
   import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
-  import { hms, nf } from "./format"; import { climbScreen, type Ctx } from "./fields"; import { nav } from "./paths.svelte"; import Paths from "./Paths.svelte";
+  import { hms, nf } from "./format"; import { climbScreen, type Ctx } from "./fields"; import { nav } from "./paths.svelte"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import { VERSION } from "./version";
   import Grid from "./Grid.svelte";
   const L = $derived(app.live), n = $derived(app.now), own = $derived(screens());
   // La pantalla Subida se suma sola cuando la ruta cargada tiene subidas.
   const auto = $derived(!!nav.path?.climbs.length && !own.some(s => s.fields.includes("climb"))), list = $derived(auto ? [...own, climbScreen(!!app.sensors.hr)] : own);
   const ctx = $derived<Ctx>({ L: L!, n, ftp: app.user?.ftp ?? 200, kg: app.user?.weight_kg ?? null, maxHr: app.user?.heart ? app.user?.max_hr : null, r: nav.path ? { path: nav.path, pos: nav.pos, climb: nav.climb >= 0 ? nav.path.climbs[nav.climb] : null, v: nav.v } : null });
+  const ok = $derived(!app.gpsError && n.acc != null && n.acc <= 35), bars = $derived(!ok ? (n.acc == null ? 0 : 1) : n.acc! <= 6 ? 4 : n.acc! <= 12 ? 3 : 2);
+  let route = $state(false);
   const slots: [Slot, string][] = [["power", "Potencia"], ["csc", "Cadencia"], ["spd", "Velocidad"], ["hr", "Frec. cardiaca"]];
   let page = $state(0), box = $state<HTMLElement>(), busy = $state<Slot | null>(null);
   $effect(() => { startGps(); });
@@ -33,27 +35,34 @@
   const go = (i: number) => box?.scrollTo({ left: i * box.clientWidth, behavior: "smooth" });
 </script>
 {#snippet sensorPanel()}
-  <h2>Sensores Bluetooth</h2>
+  <h2 class="ic"><Icon n="bt" />Sensores Bluetooth</h2>
   {#if bleSupported()}
-    <div class="grid">{#each slots as [s, name]}{@const x = app.sensors[s]}<button class="sensor" class:on={x?.ok} disabled={busy === s} onclick={() => pair(s)}><b>{name}</b><small>{busy === s ? "Conectando" : x ? x.name : mem[s] ? `Activar ${mem[s].name || "mi sensor"}` : "Conectar"}</small></button>{/each}</div>
+    <p class="note sub">Enciende tus sensores para conectarlos</p>
+    <div class="grid">{#each slots as [s, name]}{@const x = app.sensors[s]}<button class="sensor" class:on={x?.ok} disabled={busy === s} onclick={() => pair(s)}><span class="ci"><Icon n={s} /></span><span class="tx"><b>{name}</b><small>{x ? x.name : mem[s]?.name || "Desconectado"}</small><span class="pill" class:off={!!x}>{#if busy === s}Conectando{:else if x}{x.ok ? "Desconectar" : "Cancelar"}{:else}<Icon n="plus" size={16} />{mem[s] ? "Activar" : "Conectar"}{/if}</span></span></button>{/each}</div>
     {#if slots.some(([s]) => mem[s] && !app.sensors[s])}<p class="note">Ya conocemos tus sensores: toca uno y confirma. {#each slots.filter(([s]) => mem[s] && !app.sensors[s]) as [s, name]}<button class="link" onclick={() => forget(s)}>Cambiar {name.toLowerCase()}</button> {/each}</p>{/if}
-    <p class="note">Mueve la bicicleta para despertar los sensores. Deben ser Bluetooth: los que solo tienen ANT+ no funcionan.</p>
+    <p class="tip"><Icon n="tip" />Mueve la bicicleta para despertar los sensores. Deben ser Bluetooth: los que solo tienen ANT+ no funcionan.</p>
   {:else}
     <p class="note">Este navegador no se conecta a sensores. En Android usa Chrome. En iPhone abre esta página en la aplicación Bluefy. Sin sensores puedes medir velocidad, distancia y recorrido.</p>
   {/if}
 {/snippet}
 {#if !L}
-  <div class="brand"><Logo /></div>
+  <header><div class="brand"><Logo /></div><button class="av" aria-label="Mi cuenta" onclick={() => (app.view = "account")}>{(app.user?.name ?? "").trim().split(/\s+/).slice(0, 2).map(x => x[0]).join("").toUpperCase() || "?"}</button></header>
   {#if app.rides.some(r => !r.synced && !r.rejected)}<button class="pend" onclick={() => (app.view = "history")}>Tienes una salida guardada en el celular, sin subir. Tócala para verla.</button>{/if}
-  <Install card />
   <h1>Listo para rodar</h1>
-  <div class="card"><b>GPS</b><p class:err={!!app.gpsError}>{app.gpsError || (n.acc == null ? "Buscando señal. Sal a cielo abierto." : n.acc > 35 ? `Señal débil, ±${nf(n.acc)} m` : `Señal lista, ±${nf(n.acc)} m`)}</p>{#if app.gpsError.startsWith("Activa")}<button onclick={startGps}>Activar ubicación</button>{/if}</div>
+  <p class="note sub">{ok ? "Todo preparado para tu salida" : "Ya casi: falta la señal del GPS"}</p>
+  <div class="card gps" class:ok>
+    <div class="gp"><span class="ci"><Icon n="gps" size={26} /></span><div><b>GPS</b><p class:err={!!app.gpsError}>{app.gpsError || (n.acc == null ? "Buscando señal. Sal a cielo abierto." : `${ok ? "Señal lista" : "Señal débil"}, ±${nf(n.acc)} m`)}{#if !app.gpsError && n.acc != null}<span class="bars" aria-hidden="true">{#each [5, 8, 11, 15] as h, i}<i class:f={i < bars} style="height:{h}px"></i>{/each}</span>{/if}</p></div>
+      {#if app.gpsError.startsWith("Activa")}<button onclick={startGps}>Activar</button>{:else if n.acc != null}<span class="chip">{n.acc <= 12 ? "Precisión alta" : n.acc <= 35 ? "Precisión media" : "Precisión baja"}</span>{/if}</div>
+    <div class="rt"><Icon n="pin" /><span>{nav.path ? nav.path.name : "Salida libre"}</span><button class="link" aria-expanded={route} onclick={() => (route = !route)}>{route ? "Ocultar" : nav.path ? "Ver ruta" : "Cargar ruta"}</button></div>
+  </div>
+  <div hidden={!route}><Paths /></div>
   {@render sensorPanel()}
-  <Paths />
-  <button class="screens" onclick={() => (app.editing = true)}>Editar mis pantallas ({own.length})</button>
-  <button class="pri start" onclick={toggle}>Iniciar salida</button>
-  <p class="note">Mantén la pantalla encendida y la aplicación abierta mientras ruedas. Mira la pantalla solo cuando sea seguro.</p>
+  <button class="edit" onclick={() => (app.editing = true)}><Icon n="screen" size={28} /><span><b>Editar mis pantallas ({own.length})</b><small>Elige los datos que ves en la ruta</small></span><Icon n="go" /></button>
+  <button class="pri start" onclick={toggle}><b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l16 9-16 9z" fill="currentColor" /></svg>Iniciar salida</b><small>Empieza a grabar tu recorrido</small></button>
+  <p class="tip care"><Icon n="warn" />Mantén la pantalla encendida y la aplicación abierta mientras ruedas. Mira la pantalla solo cuando sea seguro.</p>
+  <Install card />
   <Sponsor />
+  <p class="note v">Versión {VERSION}</p>
 {:else}
   <div class="status"><span class:on={n.acc != null && n.acc <= 35}>GPS</span>{#each slots as [s, name]}{#if app.sensors[s]}<span class:on={app.sensors[s]?.ok}>{name}</span>{/if}{/each}<span class:on={L.recording}>{!L.recording ? "En pausa" : (n.speed ?? 0) > .8 || (n.power ?? 0) > 0 ? "Grabando" : "Grabando, esperando movimiento"}</span></div>
   {#if app.dimRisk && L.recording}<p class="dim">Este celular puede apagar la pantalla. Quita el ahorro de batería y sube el tiempo de pantalla.</p>{/if}
@@ -76,11 +85,20 @@
 <style>
   .end{width:min(92vw,400px)}.end h2{margin:0}.end button{width:100%;min-height:56px;margin-top:10px}.note .link{padding:0 4px;min-height:0;font-size:inherit;text-decoration:underline}
   .dim{margin:0 0 6px;padding:6px 10px;border:1px solid var(--bad);border-radius:8px;font-size:14px}.pend{width:100%;margin-top:8px;border-color:var(--acc);text-align:left}
-  .brand{width:min(230px,70%);margin:8px 0 4px}
-  .card p{margin:4px 0}.sensor{text-align:left;padding:10px 14px;overflow:hidden}.sensor small{display:block;font-weight:400;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.on{border-color:var(--acc)!important}.sensor.on small,.status .on{color:var(--acc)}
-  .start{width:100%;min-height:68px;font-size:22px;margin-top:16px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px}.brand{width:min(210px,62%)}
+  .av{flex:none;width:48px;height:48px;border-radius:50%;padding:0;background:color-mix(in srgb,var(--btn) 14%,var(--card));color:var(--acc)}h1{font-size:27px;margin:4px 0 0}.sub{margin:2px 0 12px;font-size:15px}
+  .gps{padding:0 14px}.gps.ok{border-color:light-dark(#8fcf9f,#3f8a55);box-shadow:0 3px 12px light-dark(#2f8a3f26,#0000)}.gp{display:flex;align-items:center;gap:12px;padding:14px 0}.gp>div{flex:1;min-width:0}.gp b{font-size:19px}.gp p{margin:0!important;color:var(--mut)}.gp p.err{color:var(--bad)}
+  .ci{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:light-dark(#e6ebf0,#26343e);color:light-dark(#40505c,#c3d0da)}.ok .ci,.sensor.on .ci{background:light-dark(#dcf3e2,#1d3f2a);color:light-dark(#22753a,#7fdc9b)}
+  .chip{flex:none;border-radius:99px;padding:4px 11px;font-size:14px;font-weight:600;background:light-dark(#e6ebf0,#26343e)}.ok .chip{background:light-dark(#dcf3e2,#1d3f2a);color:light-dark(#1d6632,#8fe3a8)}.bars{display:inline-flex;gap:2px;align-items:end;margin-left:8px;height:15px}.bars i{width:4px;border-radius:1px;background:var(--line)}.bars .f{background:light-dark(#2f9a4a,#5fce7f)}
+  .rt{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:4px 0}.rt span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rt button{flex:none}
+  .ic{display:flex;align-items:center;gap:8px;margin-bottom:0}
+  .tip{display:flex;gap:10px;margin:10px 0;padding:12px;border-radius:12px;font-size:15px;border:1px solid light-dark(#b9d3f5,#2c4a68);background:light-dark(#eaf2fd,#16283a)}.tip :global(svg){color:var(--acc)}.care{border-color:light-dark(#f0cf8e,#6a5220);background:light-dark(#fef6e6,#2e2512)}.care :global(svg){color:light-dark(#b86a00,#ffc45c)}
+  .edit{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px;border-radius:12px;margin-top:6px}.edit span{flex:1;min-width:0}.edit b{font-size:17px}.edit small,.start small{display:block;font-weight:400}.edit small{color:var(--mut)}.v{text-align:center}
+  .card p{margin:4px 0}.sensor{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:12px 10px;overflow:hidden;border-radius:12px}.tx{min-width:0;flex:1}.pill{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:5px 10px;border-radius:8px;font-size:14px;background:var(--btn);color:var(--onbtn)}.pill.off{background:none;border:1px solid var(--line);color:var(--ink);padding:4px 9px}.sensor small{display:block;font-weight:400;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.on{border-color:var(--acc)!important}.sensor.on small,.status .on{color:var(--acc)}
+  @media (max-width:389px){.sensor{padding:10px 8px;gap:8px}.sensor .ci{width:34px;height:34px}.sensor .ci :global(svg){width:19px}.sensor b{font-size:15px}.pill{padding:5px 8px;font-size:13px}.sensor small{font-size:12.500px}.gp{flex-wrap:wrap}.chip{margin-left:56px}.gp>div{flex-basis:70%}}
+  .start{width:100%;min-height:84px;margin-top:12px;border-radius:14px}.start b{display:flex;justify-content:center;align-items:center;gap:10px;font-size:22px}
   .status{display:flex;flex-wrap:wrap;gap:4px;font-size:13px;margin-bottom:6px}.status span{border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--mut)}
   .pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;scrollbar-width:none;flex:1;min-height:0}.scroll{overflow-y:auto}section{height:100%;flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:0 1px}
-  .pager{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;text-align:center;margin:6px 0}.pager button{font-size:24px;padding:0}.pager span{color:var(--mut)}.pager b{color:var(--ink)}.screens{width:100%}
+  .pager{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;text-align:center;margin:6px 0}.pager button{font-size:24px;padding:0}.pager span{color:var(--mut)}.pager b{color:var(--ink)}
   .ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ctl button{min-height:64px;font-size:20px}
 </style>

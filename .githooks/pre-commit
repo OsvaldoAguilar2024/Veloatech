@@ -1,0 +1,5 @@
+#!/bin/sh
+# Versión visible: 1.N, donde N es el número de cambios guardados en la historia del proyecto.
+n=$(( $(git rev-list --count HEAD) + 1 ))
+printf '// Lo escribe .githooks/pre-commit. No editar a mano.\nexport const VERSION = "1.%s";\n' "$n" > web/src/version.ts
+git add web/src/version.ts

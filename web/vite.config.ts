@@ -12,7 +12,7 @@ const offline = (): Plugin => ({
     const html = readFileSync("index.html", "utf8");
     const v = createHash("sha256").update(files.join() + src + html).digest("hex").slice(0, 10);
     const main = Object.values(bundle).filter(x => (x.type === "chunk" && x.isEntry) || x.fileName.endsWith(".css")).map(x => "/" + x.fileName);
-    this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ files: main }) });
+    this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version: readFileSync("src/version.ts", "utf8").match(/"(.+)"/)?.[1], files: main }) });
     this.emitFile({ type: "asset", fileName: "sw.js", source: src.replace("__FILES__", JSON.stringify(files)).replace("__VERSION__", v) });
   },
 });

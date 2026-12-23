@@ -15,6 +15,14 @@ cd web && npm install && npm run dev      # http://localhost:5173
 Sin `RESEND_API_KEY` y con `DEBUG=1`, el código de ingreso sale en la consola del servidor.
 El GPS y el Bluetooth exigen HTTPS o `localhost`.
 
+## Versión
+
+La versión visible es `1.N`: N es el número de cambios guardados. La escribe un gancho de git; actívalo una vez por copia:
+
+```sh
+git config core.hooksPath .githooks
+```
+
 ## Pruebas
 
 ```sh
