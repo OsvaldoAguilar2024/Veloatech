@@ -76,7 +76,7 @@ def text(data, key, limit, required=True):
 
 def user_json(u):
     return {"id": u.pk, "email": u.email, "name": u.name, "city": u.city, "ftp": u.ftp, "wheel_mm": u.wheel_mm,
-            "weight_kg": u.weight_kg, "screens": u.screens,
+            "weight_kg": u.weight_kg, "max_hr": u.max_hr, "screens": u.screens,
             "heart": u.allows("heart"), "ads": u.allows("ads"), "staff": u.is_staff,
             "policy_ok": u.consents.filter(kind="account", granted=True, policy_version=settings.POLICY_VERSION).exists() or not settings.POLICY_READY,
             "map_url": settings.MAP_URL, "map_credit": settings.MAP_CREDIT}
@@ -205,12 +205,14 @@ def me(request):
                 setattr(u, k, int(d[k]))
         if "weight_kg" in d:
             u.weight_kg = int(d["weight_kg"]) if d["weight_kg"] else None
+        if "max_hr" in d and u.allows("heart"):  # sirve para las zonas de pulso: va con ese permiso
+            u.max_hr = int(d["max_hr"]) if d["max_hr"] else None
         if "screens" in d:
             u.screens = clean_screens(d["screens"])
         try:
             u.clean_fields(exclude=["password"])
         except ValidationError:
-            raise Bad("Revisa el FTP (50 a 500), el peso (30 a 250 kg) y la rueda (1000 a 2500 mm)")
+            raise Bad("Revisa el FTP (50 a 500), el peso (30 a 250 kg), la FC máxima (100 a 230) y la rueda (1000 a 2500 mm)")
         u.save()
     if request.method == "DELETE":
         LoginCode.objects.filter(email=u.email).delete()
@@ -232,6 +234,8 @@ def consents(request):
     with transaction.atomic():
         Consent.objects.create(user=request.user, kind=kind, granted=granted, policy_version=settings.POLICY_VERSION)
         if kind == "heart" and not granted:  # retirar el permiso también borra el pulso guardado
+            User.objects.filter(pk=request.user.pk).update(max_hr=None)
+            request.user.max_hr = None
             for r in request.user.rides.iterator(chunk_size=20):
                 strip_heart(r)
                 r.save(update_fields=["points", "summary"])

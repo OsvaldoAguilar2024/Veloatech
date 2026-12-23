@@ -11,6 +11,7 @@ export type Live = {
   laps: { s: number; m: number }[]; lapT: number; lapD: number; eleRef: number | null;
   maxH: number; lapP: Avg; slope: { d: number; e: number }[];
   fix: { pos: Pos; dist: number; moving: number } | null;
+  prof?: { d: number; e: number }[]; profGap?: number; eleS?: number; // altimetría recorrida, hasta 240 puntos
 };
 export const ZONES: [string, number][] = [["Z1 suave", 0], ["Z2 fondo", .55], ["Z3 tempo", .75], ["Z4 umbral", .9], ["Z5 VO2", 1.05], ["Z6 máximo", 1.2]];
 export const zoneOf = (w: number, ftp: number) => ZONES.reduce((z, x, i) => (w >= x[1] * ftp ? i : z), 0);
@@ -71,6 +72,9 @@ export function step(L: Live, r: Reading, now: number, ftp: number): Point | nul
     if (e != null) {
       const s = L.slope;
       if (!s.length || L.dist - s[s.length - 1].d >= 5) { s.push({ d: L.dist, e }); while (s.length > 2 && L.dist - s[1].d >= 100) s.shift(); }
+      L.eleS = L.eleS == null ? e : L.eleS + (e - L.eleS) / 8;
+      const q = (L.prof ??= []), gap = (L.profGap ??= 20);
+      if (!q.length || L.dist - q[q.length - 1].d >= gap) { q.push({ d: L.dist, e: L.eleS }); if (q.length > 240) { L.prof = q.filter((_, i) => i % 2 === 0); L.profGap = gap * 2; } }
       if (L.eleRef == null) L.eleRef = e;
       else if (Math.abs(e - L.eleRef) > 4) { if (e > L.eleRef) L.asc += e - L.eleRef; L.eleRef = e; }
     }

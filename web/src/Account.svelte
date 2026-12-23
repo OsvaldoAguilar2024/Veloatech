@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { app, setMap, setUser, say, wipeLocal, dropHeart, sync } from "./app.svelte"; import { call } from "./api"; import Install from "./Install.svelte";
+  import { app, setMap, setUser, say, wipeLocal, dropHeart, sync } from "./app.svelte"; import { call } from "./api"; import Install from "./Install.svelte"; import { checkVersion, update, ver } from "./update.svelte";
   let { ask }: { ask: (t: string, yes: () => void) => void } = $props();
-  const u = app.user!; let f = $state({ name: u.name, city: u.city, ftp: u.ftp, wheel_mm: u.wheel_mm, weight_kg: u.weight_kg }), busy = $state(false);
+  const u = app.user!; let f = $state({ name: u.name, city: u.city, ftp: u.ftp, wheel_mm: u.wheel_mm, weight_kg: u.weight_kg, max_hr: u.max_hr ?? null }), busy = $state(false), age = $state<number | null>(null);
+  const est = $derived(age && age >= 18 && age <= 100 ? Math.round(208 - .7 * age) : null);
   async function run(fn: () => Promise<void>) { busy = true; try { await fn(); } catch (e) { say((e as Error).message); } busy = false; }
   const consent = (kind: "heart" | "ads", e: Event) => { const el = e.currentTarget as HTMLInputElement, on = el.checked, set = () => run(async () => { try { setUser((await call("POST", "me/consents", { kind, granted: on })).user); if (kind === "heart" && !on) await dropHeart(); say("Permiso actualizado"); } catch (x) { el.checked = !on; throw x; } });
     if (kind === "heart" && !on) { el.checked = true; ask("Se borrará la frecuencia cardiaca de todas tus salidas. ¿Continuar?", () => { el.checked = false; void set(); }); } else void set(); };
@@ -14,11 +15,16 @@
   <label>Nombre<input bind:value={f.name} required maxlength="80"></label><label>Ciudad<input bind:value={f.city} required maxlength="80"></label>
   <label>FTP, en vatios<input type="number" inputmode="numeric" min="50" max="500" bind:value={f.ftp} required></label><p class="note">Tu potencia sostenible durante una hora. Define tus zonas.</p>
   <label>Peso, en kilos (opcional)<input type="number" inputmode="numeric" min="30" max="250" bind:value={f.weight_kg}></label><p class="note">Para mostrar vatios por kilo.</p>
+  {#if app.user?.heart}<label>Frecuencia cardiaca máxima (opcional)<input type="number" inputmode="numeric" min="100" max="230" bind:value={f.max_hr}></label><p class="note">Para tus zonas de FC por colores.</p>
+    <details><summary>No la sé</summary><label>Tu edad<input type="number" inputmode="numeric" min="18" max="100" bind:value={age}></label>{#if est}<button type="button" onclick={() => (f.max_hr = est)}>Usar {est} ppm</button>{/if}<p class="note">Es una estimación y puede variar bastante de una persona a otra. No guardamos tu edad.</p></details>{/if}
   <label>Contorno de la rueda, en milímetros<input type="number" inputmode="numeric" min="1000" max="2500" bind:value={f.wheel_mm} required></label><p class="note">Solo para el sensor de velocidad. Una rueda 700x25 mide 2105.</p>
   <button class="pri" disabled={busy}>Guardar</button>
 </form>
 <h2>Pantallas</h2><button onclick={() => (app.editing = true)}>Editar mis pantallas</button>
 <Install />
+<h2>Versión</h2>
+{#if ver.old}<button class="pri" disabled={ver.busy} onclick={() => run(update)}>{ver.busy ? "Actualizando" : "Actualizar a la última versión"}</button>
+{:else}<button disabled={busy} onclick={() => run(async () => { const o = await checkVersion(true); if (o == null) throw new Error("No se pudo revisar. Intenta cuando tengas internet."); say(o ? "Hay una versión nueva" : "Ya tienes la última versión"); })}>Buscar actualización</button>{/if}
 <h2>Permisos</h2>
 <label class="check"><input type="checkbox" checked={app.user?.heart} onchange={e => consent("heart", e)}>Guardar mi frecuencia cardiaca (pulso), que es un dato de salud</label>
 <label class="check"><input type="checkbox" checked={app.user?.ads} onchange={e => consent("ads", e)}>Recibir ofertas de ciclismo por correo</label>

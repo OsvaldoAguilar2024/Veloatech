@@ -186,3 +186,15 @@ class Api(TestCase):
         self.assertContains(r, "Sin detectar", count=1)
         for q in ("", "?icon_since__isempty=1"):
             self.assertEqual(self.client.get("/admin/core/user/" + q).status_code, 200)
+
+    def test_max_hr_follows_heart_consent(self):
+        self.signup()
+        u = User.objects.get()
+        Consent.objects.create(user=u, kind="heart", granted=False, policy_version="x")
+        patch = lambda v: self.client.patch("/api/me", json.dumps({"max_hr": v}), content_type="application/json")
+        self.assertIsNone(patch(180).json()["user"]["max_hr"])
+        self.post("me/consents", {"kind": "heart", "granted": True})
+        self.assertEqual(patch(180).json()["user"]["max_hr"], 180)
+        self.assertEqual(patch(300).status_code, 400)
+        self.assertIsNone(self.post("me/consents", {"kind": "heart", "granted": False}).json()["user"]["max_hr"])
+        self.assertIsNone(User.objects.get().max_hr)

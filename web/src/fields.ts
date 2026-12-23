@@ -1,18 +1,25 @@
 /** Catálogo de datos que el ciclista puede poner en sus pantallas. */
 import { grade, mean, normalized, zoneOf, type Live } from "./engine";
 import { hms, nf } from "./format";
+import { gradeAt, type Climb, type Follow, type Path } from "./path";
 
 export type Screen = { name: string; fields: string[] };
 export type Now = { t: number; speed: number | null; wheel: boolean; power: number | null; p3: number | null; p10: number | null; p30: number | null; cad: number | null; hr: number | null; acc: number | null; ele: number | null };
-export type Ctx = { L: Live; n: Now; ftp: number; kg: number | null };
+export type Ctx = { L: Live; n: Now; ftp: number; kg: number | null; maxHr?: number | null; r?: { path: Path; pos: Follow | null; climb: Climb | null; v: number } | null };
 type Needs = "" | "power" | "cad" | "hr";
-export type Field = { label: string; unit: string; group: string; needs: Needs; get: (c: Ctx) => string; wide?: boolean; hint?: string };
+export type Field = { label: string; unit: string; group: string; needs: Needs; get: (c: Ctx) => string; wide?: boolean; h?: number; hint?: string };
 
 const kmh = (v: number | null) => nf(v == null ? null : v * 3.6, 1);
 const per = (a: number, b: number) => (b > 0 ? a / b : null);
 const F = (label: string, unit: string, group: string, needs: Needs, get: Field["get"], hint?: string): Field => ({ label, unit, group, needs, get, hint });
-const V = "Velocidad y distancia", T = "Tiempo", P = "Potencia", C = "Cadencia y frecuencia cardiaca (FC)", A = "Altitud", G = "Gráficos";
+const V = "Velocidad y distancia", T = "Tiempo", P = "Potencia", C = "Cadencia y frecuencia cardiaca (FC)", A = "Altitud", G = "Gráficos", R = "Ruta y subidas";
 const intensity = (c: Ctx) => { const x = normalized(c.L); return x == null ? null : x / c.ftp; };
+
+const on = (c: Ctx) => !!c.r?.pos && !c.r.pos.off && !!c.r.path.e;
+const top = (c: Ctx) => (on(c) && c.r!.climb ? c.r!.climb.b - Math.max(c.r!.pos!.d, c.r!.climb.a) : null);
+const toRise = (c: Ctx) => { const t = top(c); return t == null ? null : Math.max(0, c.r!.climb!.gain - (at(c.r!.path, Math.max(c.r!.pos!.d, c.r!.climb!.a)) - at(c.r!.path, c.r!.climb!.a))); };
+const at = (p: Path, d: number) => { const e = p.e!, x = Math.min(e.length - 1, Math.max(0, d / p.step)), i = Math.min(Math.floor(x), e.length - 2); return e[i] + (e[i + 1] - e[i]) * (x - i); };
+const km1 = (m: number | null) => nf(m == null ? null : m / 1000, 1);
 
 export const FIELDS: Record<string, Field> = {
   speed: F("Velocidad", "km/h", V, "", c => kmh(c.n.speed), "Del sensor de rueda. Si no hay, del GPS"),
@@ -48,18 +55,31 @@ export const FIELDS: Record<string, Field> = {
   hr_max: F("FC máxima", "ppm", C, "hr", c => nf(c.L.h.n ? c.L.maxH : null)),
   ele: F("Altitud", "m", A, "", c => nf(c.n.ele), "Del GPS"),
   asc: F("Ascenso", "m", A, "", c => nf(c.L.asc)),
-  grade: F("Pendiente", "%", A, "", c => nf(grade(c.L), 1), "Aproximada, con la altitud del GPS"),
+  grade: F("Pendiente", "%", A, "", c => nf(on(c) ? gradeAt(c.r!.path, c.r!.pos!.d) : grade(c.L), 1), "De la ruta cargada. Sin ruta es aproximada, con el GPS"),
+  speed_g: { ...F("Tacómetro de velocidad", "km/h", G, "", c => kmh(c.n.speed), "La marca es tu velocidad promedio"), wide: true, h: 2.1 },
+  asc_g: { ...F("Montaña del ascenso", "m", G, "", c => nf(c.L.asc), "Altimetría recorrida, o la de toda la ruta si cargaste una"), wide: true, h: 1.1 },
+  hr_g: { ...F("Zonas de FC", "ppm", G, "hr", c => nf(c.n.hr), "Escribe tu FC máxima en Cuenta para ver los colores"), h: 1.5 },
+  cad_g: { ...F("Cadencia por colores", "rpm", G, "cad", c => nf(c.n.cad), "Verde entre 75 y 100"), h: 1.5 },
+  climb: { ...F("Subida", "", R, "", () => "", "Perfil de la subida con tu posición. Necesita una ruta cargada"), wide: true, h: 2.4 },
+  climb_left: F("Falta para la cima", "km", R, "", c => km1(top(c)), "Necesita una ruta cargada"),
+  climb_up: F("Falta subir", "m", R, "", c => nf(toRise(c)), "Necesita una ruta cargada"),
+  climb_eta: F("Cima en", "", R, "", c => { const t = top(c); return t == null || c.r!.v < .8 ? "--" : hms(t / c.r!.v); }, "Tiempo estimado con tu ritmo reciente. Necesita una ruta cargada"),
+  path_left: F("Falta de ruta", "km", R, "", c => km1(c.r?.pos && !c.r.pos.off ? c.r.path.total - c.r.pos.d : null), "Necesita una ruta cargada"),
   trace: { ...F("Mapa", "", G, "", () => "", "Mapa de calles y recorrido"), wide: true },
   zones: { ...F("Tiempo en zonas", "", G, "power", () => ""), wide: true },
 };
-export const GROUPS = [V, T, P, C, A, G];
+export const GROUPS = [G, V, T, P, C, A, R];
+/** El mismo dato como gráfico o como número. */
+export const TWIN: Record<string, string> = { speed: "speed_g", speed_g: "speed", asc: "asc_g", asc_g: "asc", hr: "hr_g", hr_g: "hr", cad: "cad_g", cad_g: "cad" };
 export const NEEDS: Record<Needs, string> = { "": "", power: "Necesita potenciómetro", cad: "Necesita sensor de cadencia o potenciómetro", hr: "Necesita banda de frecuencia cardiaca y tu permiso" };
 export const MAX_FIELDS = 10, MAX_SCREENS = 10;
 export const DEFAULTS: Screen[] = [
-  { name: "OATech", fields: ["speed", "dist", "time", "speed_avg", "speed_max", "asc", "clock"] }, // Todo sale del GPS: sin sensores no queda ninguna casilla vacía.
-  { name: "Sensores", fields: ["speed", "dist", "asc", "hr", "cad"] },
+  { name: "OATech", fields: ["speed_g", "dist", "time", "asc_g", "speed_avg", "clock"] }, // Todo sale del GPS: sin sensores no queda ninguna casilla vacía.
+  { name: "Sensores", fields: ["speed_g", "hr_g", "cad_g", "dist", "asc"] },
   { name: "Mapa", fields: ["trace", "dist", "ele"] },
 ];
+/** Aparece sola al empezar una subida de la ruta cargada. */
+export const climbScreen = (heart: boolean): Screen => ({ name: "Subida", fields: ["climb", "climb_left", "climb_up", "grade", "speed", "climb_eta", heart ? "hr" : "dist"] });
 /** Aparece sola cuando se conecta un potenciómetro. */
 export const POWER_SCREEN: Screen = { name: "Potencia", fields: ["p3", "p_avg", "np", "zone", "kj", "zones"] };
 

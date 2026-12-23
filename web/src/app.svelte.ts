@@ -2,10 +2,10 @@
 import { call, ApiError } from "./api";
 import { DEFAULTS, FIELDS, MAX_SCREENS, POWER_SCREEN, type Now, type Screen } from "./fields";
 import { Sensors, type Key, type Slot } from "./ble";
-import * as db from "./db";
+import * as db from "./db"; import { loadPaths, track as trackPath, wipePaths } from "./paths.svelte";
 import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
 
-export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; map_url?: string; map_credit?: string };
+export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; max_hr?: number | null; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; map_url?: string; map_credit?: string };
 function mapPref() { try { return localStorage.getItem("map") !== "0"; } catch { return true; } }
 export function setMap(on: boolean) { app.map = on; try { localStorage.setItem("map", on ? "1" : "0"); } catch { /* */ } }
 type Row = Omit<Ride, "points"> & { synced: boolean; rejected?: string };
@@ -44,7 +44,7 @@ export const screens = () => (app.user?.screens?.length ? app.user.screens : DEF
 /** Al conectar la banda, la FC aparece sola en la primera pantalla si no está en ninguna. */
 export function showHeart() {
   const s = $state.snapshot(screens()) as Screen[];
-  if (s.some(x => x.fields.includes("hr")) || s[0].fields.length >= 10) return;
+  if (s.some(x => x.fields.some(f => f === "hr" || f === "hr_g")) || s[0].fields.length >= 10) return;
   s[0].fields.push("hr"); saveScreens(s); say(`Agregamos la FC a la pantalla ${s[0].name}`);
 }
 /** Al conectar el potenciómetro aparece la pantalla Potencia, si ninguna muestra vatios. */
@@ -112,6 +112,7 @@ setInterval(() => {
   app.now = { t: Date.now(), speed: wheel ?? get("gps", 4500), wheel: wheel != null, power, p3: over(3), p10: over(10), p30: over(30),
     cad: get("cadCsc") ?? get("cadPower"), hr: app.user?.heart ? get("hr") : null, acc: get("acc", 8000), ele: pos?.ele ?? null };
   const L = app.live;
+  if (L) trackPath(pos, app.now.speed);
   if (!L?.recording) return;
   const pt = step(L, { speed: app.now.speed, power, cad: app.now.cad, hr: app.now.hr, pos }, Date.now(), app.user?.ftp ?? 200);
   if (pt) { pending.push(pt); if (pos && pt[1] != null) app.track.push([pt[1], pt[2]!]); }
@@ -138,6 +139,14 @@ export async function finish() {
   await db.finishActive({ ...ride, uid: L.uid, synced: 0 });
   app.live = null; app.track = []; app.view = "history"; app.openRide = ride.client_id;
   await refresh(); void sync();
+}
+
+/** Borra la salida en curso sin guardarla. La pantalla pide confirmación antes. */
+export async function discard() {
+  if (!app.live) return;
+  app.live.recording = false; lock?.release?.();
+  while (saving) await new Promise(r => setTimeout(r, 30));
+  pending = []; await db.clearActive(); app.live = null; app.track = []; app.view = "ride"; say("Salida descartada");
 }
 
 // ---------- Sincronización ----------
@@ -198,6 +207,7 @@ export async function removeRide(id: string) {
 }
 export async function wipeLocal() {
   if (app.user) for (const r of await db.allRides(app.user.id)) await db.delRide(r.client_id);
+  await wipePaths().catch(() => {});
   await db.clearActive(); app.live = null; app.rides = []; app.openRide = null; app.view = "ride"; setDirty(false); setUser(null);
 }
 /** Quita el pulso guardado en este celular cuando se retira el permiso. */
@@ -217,7 +227,8 @@ export async function boot() {
       else say("Tienes una salida en pausa");
     }
   } catch { say("Este navegador no deja guardar datos. Sal del modo incógnito."); }
-  if (app.user) { await refresh().catch(() => {}); void sync(); } else call("GET", "me").then(d => { if (d.user) { setUser(d.user); void sync(); } }).catch(() => {});
+  if (app.user) void sensors.auto(s => s !== "hr" || !!app.user?.heart).catch(() => {});
+  if (app.user) { await loadPaths(app.user.id).catch(() => {}); await refresh().catch(() => {}); void sync(); } else call("GET", "me").then(d => { if (d.user) { setUser(d.user); void loadPaths(d.user.id).catch(() => {}); void sync(); } }).catch(() => {});
 }
 let sent = 0;
 const report = (m: unknown) => { if (app.user && sent++ < 5) call("POST", "client-error", { message: String(m) }).catch(() => {}); };
