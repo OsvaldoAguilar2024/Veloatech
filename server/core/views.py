@@ -238,10 +238,20 @@ def consents(request):
     return {"user": user_json(request.user)}
 
 
+@api("POST")
+def icon(request):
+    """La app se abrió desde el ícono de la pantalla de inicio, o el celular avisó que se acaba de agregar."""
+    u = request.user
+    u.icon_seen = timezone.now()
+    u.icon_since = u.icon_since or u.icon_seen
+    u.save(update_fields=["icon_since", "icon_seen"])
+    return {"ok": True}
+
+
 @api("GET")
 def export(request):
     u = request.user
-    return {"cuenta": user_json(u),
+    return {"cuenta": user_json(u), "icono": {"desde": u.icon_since, "ultima_vez": u.icon_seen},
             "autorizaciones": list(u.consents.values("kind", "granted", "policy_version", "created_at")),
             "salidas": [ride_json(r, True) for r in u.rides.all()]}
 
@@ -378,8 +388,10 @@ def panel(request):
     back = old.filter(rides__started_at__gte=F("date_joined") + timedelta(days=7), rides__started_at__lt=F("date_joined") + timedelta(days=14)).distinct().count()
     r = Ride.objects.aggregate(n=Count("id"), ok=Count("id", filter=Q(gap_s__lt=60)), km=Sum("distance_m"))
     pct = lambda a, b: f"{100*a/b:.0f}%" if b else "Sin datos aún"
-    return render(request, "panel.html", {"s": settings, "rows": [
+    people = User.objects.annotate(n=Count("rides")).order_by("-date_joined")
+    return render(request, "panel.html", {"s": settings, "people": people[:200], "rows": [
         ("Ciclistas registrados", User.objects.count()),
+        ("Con el ícono en el celular", User.objects.filter(icon_since__isnull=False).count()),
         ("Activos en los últimos 7 días", User.objects.filter(rides__started_at__gte=now - timedelta(days=7)).distinct().count()),
         ("Salidas guardadas", r["n"]),
         ("Kilómetros", f"{(r['km'] or 0)/1000:.0f}"),

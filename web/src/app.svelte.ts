@@ -20,7 +20,11 @@ export const app = $state({
 // Chrome en Android avisa cuando se puede agregar el ícono con un botón.
 let prompt: any = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; app.canInstall = true; });
-addEventListener("appinstalled", () => { prompt = null; app.canInstall = false; });
+/** Abierta desde el ícono, o recién agregada: se le cuenta al servidor una vez por apertura. */
+export const fromIcon = matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
+let tellIcon = fromIcon;
+async function reportIcon() { if (!tellIcon) return; tellIcon = false; try { await call("POST", "me/icon"); } catch { tellIcon = true; } }
+addEventListener("appinstalled", () => { prompt = null; app.canInstall = false; tellIcon = true; if (app.user) void reportIcon(); });
 export async function install(): Promise<string> {
   const p = prompt; if (!p) return "none";
   prompt = null; app.canInstall = false;
@@ -145,6 +149,7 @@ export async function sync() {
     const { user } = await call<{ user: User | null }>("GET", "me");
     if (!user) { app.expired = true; return; }
     if (user.id !== app.user.id) return;
+    void reportIcon();
     let fresh = user;
     try { while (dirty()) { // Si la persona siguió editando mientras subía, se vuelve a subir lo último.
       const mine = JSON.stringify(app.user.screens);

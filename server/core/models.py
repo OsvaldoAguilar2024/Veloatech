@@ -23,6 +23,8 @@ class User(AbstractUser):
     wheel_mm = models.PositiveSmallIntegerField("rueda (mm)", default=2105, validators=[MinValueValidator(1000), MaxValueValidator(2500)])
     weight_kg = models.PositiveSmallIntegerField("peso (kg)", null=True, blank=True, validators=[MinValueValidator(30), MaxValueValidator(250)])
     screens = models.JSONField("pantallas", default=list, blank=True)  # [{name, fields: [id]}]; vacío = las de fábrica
+    icon_since = models.DateTimeField("ícono en el celular desde", null=True, blank=True, editable=False)
+    icon_seen = models.DateTimeField("última vez desde el ícono", null=True, blank=True, editable=False)
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["name"]
     objects = UserManager()

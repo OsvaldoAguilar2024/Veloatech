@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/me", v.me),
     path("api/me/consents", v.consents),
     path("api/me/export", v.export),
+    path("api/me/icon", v.icon),
     path("api/rides", v.rides),
     path("api/rides/<uuid:client_id>", v.ride_detail),
     path("api/sponsor", v.sponsor),

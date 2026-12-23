@@ -1,15 +1,28 @@
 from django import forms
 from django.contrib import admin
 from django.utils.html import format_html
+from django.db.models import Count
 from .models import Consent, Ride, Sponsor, User
 
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
-    list_display = ("email", "name", "city", "date_joined", "last_login")
+    list_display = ("email", "name", "city", "has_icon", "rides_n", "date_joined")
+    list_filter = (("icon_since", admin.EmptyFieldListFilter),)
     search_fields = ("email", "name", "city")
-    fields = ("email", "name", "city", "ftp", "wheel_mm", "is_active", "date_joined", "last_login")
-    readonly_fields = ("date_joined", "last_login")
+    fields = ("email", "name", "city", "ftp", "wheel_mm", "is_active", "icon_since", "icon_seen", "date_joined", "last_login")
+    readonly_fields = ("icon_since", "icon_seen", "date_joined", "last_login")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(n=Count("rides"))
+
+    @admin.display(description="ícono", boolean=True, ordering="icon_since")
+    def has_icon(self, u):
+        return u.icon_since is not None
+
+    @admin.display(description="salidas", ordering="n")
+    def rides_n(self, u):
+        return u.n
 
     def has_add_permission(self, request):
         return False

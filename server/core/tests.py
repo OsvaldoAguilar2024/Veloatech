@@ -167,3 +167,22 @@ class Api(TestCase):
         self.signup("jefe@x.co")
         for u in ("/panel/", "/admin/", "/admin/core/ride/", "/admin/core/user/", "/privacidad/", "/healthz"):
             self.assertEqual(self.client.get(u).status_code, 200, u)
+
+    def test_icon(self):
+        self.assertEqual(self.post("me/icon", {}).status_code, 401)
+        self.signup()
+        u = User.objects.get()
+        self.assertIsNone(u.icon_since)
+        self.assertEqual(self.post("me/icon", {}).status_code, 200)
+        first = User.objects.get().icon_since
+        self.assertEqual(self.post("me/icon", {}).status_code, 200)
+        u = User.objects.get()
+        self.assertEqual(u.icon_since, first)
+        self.assertGreater(u.icon_seen, first)
+        self.assertTrue(self.client.get("/api/me/export").json()["icono"]["desde"])
+        self.client.logout()
+        self.signup("jefe@x.co")
+        r = self.client.get("/panel/")
+        self.assertContains(r, "Sin detectar", count=1)
+        for q in ("", "?icon_since__isempty=1"):
+            self.assertEqual(self.client.get("/admin/core/user/" + q).status_code, 200)
