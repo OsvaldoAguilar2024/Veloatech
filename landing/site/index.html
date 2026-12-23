@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VelOAtech: tu celular como ciclocomputador</title>
-<meta name="description" content="Velocidad, cadencia, potencia y mapa en la pantalla de tu celular. Funciona en el navegador, sin instalar nada. Conecta sensores Bluetooth y lleva tus salidas a Strava.">
-<meta name="claude:search" content="Página de presentación de VelOAtech, un ciclocomputador que funciona en el navegador del celular. Permite probar cómo se ven de 1 a 10 datos en pantalla y explica celulares, sensores y privacidad. Diseño azul y cian, claro y oscuro.">
+<meta name="description" content="Tacómetro de velocidad, zonas de color, mapa y subidas en la pantalla de tu celular. Funciona en el navegador, sin instalar nada. Conecta sensores Bluetooth y lleva tus salidas a Strava.">
+<meta name="claude:search" content="Página de presentación de VelOAtech, un ciclocomputador que funciona en el navegador del celular. Muestra las pantallas con tacómetro, zonas y subidas, permite probar de 1 a 10 datos y explica celulares, sensores y privacidad. Diseño azul y cian, claro y oscuro.">
 <link rel="canonical" href="https://velo.oatech.com.co/">
 <meta property="og:type" content="website"><meta property="og:locale" content="es_CO"><meta property="og:url" content="https://velo.oatech.com.co/">
-<meta property="og:title" content="VelOAtech: tu celular como ciclocomputador"><meta property="og:description" content="Velocidad, cadencia, potencia y mapa en el navegador. Sin instalar nada.">
-<meta property="og:image" content="https://velo.oatech.com.co/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="VelOAtech: tu celular como ciclocomputador"><meta property="og:description" content="Tacómetro, zonas de color, mapa y subidas en el navegador. Sin instalar nada.">
+<meta property="og:image" content="https://velo.oatech.com.co/og-2.png"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#edf1f4"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#10181e">
 <link rel="icon" href="icon-192.png"><link rel="preload" href="exo-2-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -24,13 +24,14 @@
   <div class="wrap duo">
     <div class="say">
       <h1>Tu celular ya es un ciclo&shy;computador</h1>
-      <p class="lead">Velocidad, cadencia, potencia y mapa en pantallas que armas a tu gusto. Lleva tus salidas a Strava. Se abre en el navegador, sin instalar nada.</p>
+      <p class="lead">Tacómetro de velocidad, zonas de color y mapa en pantallas que armas a tu gusto. Lleva tus salidas a Strava. Se abre en el navegador, sin instalar nada.</p>
       <p><a class="btn" href="https://app.velo.oatech.com.co/">Empezar a rodar</a></p>
       <p class="fine">Gratis durante el piloto. Para mayores de 18 años.</p>
     </div>
     <div class="demo">
-      <div class="phone"><div class="screen" id="screen" aria-live="off"></div></div>
-      <div class="pick"><p id="lbl">¿Cuántos datos quieres ver?</p><div class="nums" id="nums" role="group" aria-labelledby="lbl"></div><p class="fine">Datos de ejemplo. Toca un número.</p></div>
+      <div class="phone"><div class="gfx" id="gfx" aria-live="off"></div></div>
+      <div class="tabs" id="tabs" role="group" aria-label="Pantalla de ejemplo"></div>
+      <p class="fine tabnote" id="tabnote">Datos de ejemplo.</p>
     </div>
   </div>
 </section>
@@ -42,11 +43,14 @@
 </div></section>
 
 <section class="wrap block">
+  <div class="duo mine"><div class="say">
   <h2>La pantalla la mandas tú</h2>
-  <div class="cols">
     <p>Pon la cadencia arriba, deja solo la velocidad gigante o llena la pantalla con diez datos. Crea hasta diez pantallas y pásalas con el dedo: una para subir, otra para rodar en plano, otra con el mapa.</p>
-    <p>Hay 36 datos para escoger. Con un potenciómetro calcula también tu potencia normalizada, tu zona, los vatios por kilo y la carga de la salida.</p>
-  </div>
+    <p>Hay 45 datos para escoger, y los principales se ven como gráfico o como número. Con un potenciómetro calcula también tu potencia normalizada, tu zona, los vatios por kilo y la carga de la salida.</p>
+  </div><div class="demo">
+      <div class="phone"><div class="screen" id="screen" aria-live="off"></div></div>
+      <div class="pick"><p id="lbl">¿Cuántos datos quieres ver?</p><div class="nums" id="nums" role="group" aria-labelledby="lbl"></div><p class="fine">Datos de ejemplo. Toca un número.</p></div>
+  </div></div>
 </section>
 
 <section class="wrap block mapa">
@@ -63,6 +67,13 @@
   </div>
 </section>
 
+<section class="subida"><div class="wrap block">
+  <h2>Sabes cuánto falta para la cima</h2>
+  <p class="wide">Carga una ruta antes de salir y VelOAtech encuentra las subidas. Al empezar una, su pantalla se abre sola: la pendiente de cada tramo, los kilómetros y metros que faltan, y en cuánto llegas con tu ritmo.</p>
+  <figure><svg id="alti" viewBox="0 0 1080 300" role="img" aria-label="Altimetría de ejemplo: una ruta con dos subidas marcadas por color según la pendiente"></svg><figcaption class="fine">Ruta de ejemplo. Verde es suave; rojo, 11 % o más.</figcaption></figure>
+  <p class="fine">Necesitas un archivo GPX, como el que exportas de Strava en la página web, o repetir una salida tuya. Sin ruta ves la altimetría de lo que ya recorriste.</p>
+</div></section>
+
 <section class="strava"><div class="wrap block">
   <h2>Tu salida también va a Strava</h2>
   <p class="wide">Graba con VelOAtech y comparte donde están tus amigos. Tu recorrido llega con distancia y altitud, y con cadencia, potencia y frecuencia cardiaca si usaste sensores.</p>
@@ -78,10 +89,10 @@
   <h2>Empieza sin sensores</h2>
   <p class="wide">El GPS del celular mide velocidad, distancia y recorrido. Si tienes sensores Bluetooth, los conectas y ganas precisión.</p>
   <dl class="sens">
-    <div><dt>Solo el celular</dt><dd>Velocidad, distancia, tiempo, ascenso y mapa con tu recorrido</dd></div>
+    <div><dt>Solo el celular</dt><dd>Tacómetro de velocidad, distancia, tiempo, montaña del ascenso y mapa</dd></div>
     <div><dt>Con sensor de cadencia o velocidad</dt><dd>Pedaleo por minuto y velocidad medida en la rueda</dd></div>
     <div><dt>Con potenciómetro</dt><dd>Vatios, zonas y esfuerzo de toda la salida</dd></div>
-    <div><dt>Con banda de frecuencia cardiaca</dt><dd>Tus pulsaciones por minuto, solo si autorizas guardarlas</dd></div>
+    <div><dt>Con banda de frecuencia cardiaca</dt><dd>Tus pulsaciones y tus zonas por colores, solo si autorizas guardarlas</dd></div>
   </dl>
   <p class="fine">Los sensores deben tener Bluetooth. Los que solo usan ANT+ no se pueden conectar.</p>
 </div></section>
