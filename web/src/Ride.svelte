@@ -1,6 +1,6 @@
 <script lang="ts">
   import Logo from "./Logo.svelte"; import Install from "./Install.svelte"; import Sponsor from "./Sponsor.svelte";
-  import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart } from "./app.svelte"; import { bleSupported, type Slot } from "./ble";
+  import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower } from "./app.svelte"; import { bleSupported, type Slot } from "./ble";
   import { nf } from "./format"; import type { Ctx } from "./fields";
   import Grid from "./Grid.svelte";
   let { ask }: { ask: (t: string, yes: () => void) => void } = $props();
@@ -13,7 +13,7 @@
     if (app.sensors[s]) return sensors.disconnect(s);
     if (s === "hr" && !app.user?.heart) return say("Primero autoriza la frecuencia cardiaca en Cuenta, Permisos");
     busy = s;
-    try { await sensors.connect(s); if (s === "hr") showHeart(); } catch (e) { if ((e as Error).name !== "NotFoundError") say("No se pudo conectar. Acerca el sensor, muévelo y revisa que otra aplicación no lo esté usando."); }
+    try { await sensors.connect(s); if (s === "hr") showHeart(); if (s === "power") showPower(); } catch (e) { if ((e as Error).name !== "NotFoundError") say("No se pudo conectar. Acerca el sensor, muévelo y revisa que otra aplicación no lo esté usando."); }
     busy = null;
   }
   const go = (i: number) => box?.scrollTo({ left: i * box.clientWidth, behavior: "smooth" });

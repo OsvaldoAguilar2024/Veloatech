@@ -1,6 +1,6 @@
 /** Estado de la aplicación: sesión, grabación, sensores y sincronización. */
 import { call, ApiError } from "./api";
-import { DEFAULTS, type Now, type Screen } from "./fields";
+import { DEFAULTS, FIELDS, MAX_SCREENS, POWER_SCREEN, type Now, type Screen } from "./fields";
 import { Sensors, type Key, type Slot } from "./ble";
 import * as db from "./db";
 import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
@@ -46,6 +46,12 @@ export function showHeart() {
   const s = $state.snapshot(screens()) as Screen[];
   if (s.some(x => x.fields.includes("hr")) || s[0].fields.length >= 10) return;
   s[0].fields.push("hr"); saveScreens(s); say(`Agregamos la FC a la pantalla ${s[0].name}`);
+}
+/** Al conectar el potenciómetro aparece la pantalla Potencia, si ninguna muestra vatios. */
+export function showPower() {
+  const s = $state.snapshot(screens()) as Screen[];
+  if (s.length >= MAX_SCREENS || s.some(x => x.fields.some(f => FIELDS[f]?.needs === "power"))) return;
+  s.push(structuredClone(POWER_SCREEN)); saveScreens(s); say("Agregamos la pantalla Potencia");
 }
 /** Se guarda primero en el celular; sube a la cuenta cuando haya datos. */
 export function saveScreens(s: Screen[]) { if (!app.user) return; setDirty(true); setUser({ ...app.user, screens: s }); void sync(); }

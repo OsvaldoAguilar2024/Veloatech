@@ -56,10 +56,12 @@ export const GROUPS = [V, T, P, C, A, G];
 export const NEEDS: Record<Needs, string> = { "": "", power: "Necesita potenciómetro", cad: "Necesita sensor de cadencia o potenciómetro", hr: "Necesita banda de frecuencia cardiaca y tu permiso" };
 export const MAX_FIELDS = 10, MAX_SCREENS = 10;
 export const DEFAULTS: Screen[] = [
-  { name: "Ruta", fields: ["speed", "dist", "time", "p3", "cad", "speed_avg", "asc"] },
-  { name: "Potencia", fields: ["p3", "p_avg", "np", "zone", "kj", "zones"] },
-  { name: "Recorrido", fields: ["trace", "dist", "ele"] },
+  { name: "OATech", fields: ["speed", "dist", "time", "speed_avg", "speed_max", "asc", "clock"] }, // Todo sale del GPS: sin sensores no queda ninguna casilla vacía.
+  { name: "Sensores", fields: ["speed", "dist", "asc", "hr", "cad"] },
+  { name: "Mapa", fields: ["trace", "dist", "ele"] },
 ];
+/** Aparece sola cuando se conecta un potenciómetro. */
+export const POWER_SCREEN: Screen = { name: "Potencia", fields: ["p3", "p_avg", "np", "zone", "kj", "zones"] };
 
 /** Qué casillas ocupan todo el ancho, para llenar la pantalla sin huecos según la cantidad de datos. */
 export function wideCells(fields: string[]): boolean[] {

@@ -37,7 +37,7 @@ describe("salida", () => {
   it("distancia conocida", () => expect(haversine(pos(0, 0), pos(1000, 0))).toBeCloseTo(1000, 0));
 });
 
-import { FIELDS, DEFAULTS, wideCells, type Ctx } from "./fields";
+import { FIELDS, DEFAULTS, POWER_SCREEN, wideCells, type Ctx } from "./fields";
 import { grade, lap } from "./engine";
 describe("pantallas", () => {
   it("llena la pantalla sin huecos con 1 a 10 datos", () => {
@@ -46,7 +46,8 @@ describe("pantallas", () => {
       let run = 0; for (const w of [...wideCells(f), true]) { if (w) { expect(run % 2).toBe(0); run = 0; } else run++; }
     }
   });
-  it("los datos originales existen", () => DEFAULTS.forEach(s => s.fields.forEach(f => expect(FIELDS[f]).toBeTruthy())));
+  it("los datos originales existen", () => [...DEFAULTS, POWER_SCREEN].forEach(s => s.fields.forEach(f => expect(FIELDS[f]).toBeTruthy())));
+  it("la primera pantalla no necesita sensores", () => DEFAULTS[0].fields.forEach(f => expect(FIELDS[f].needs).toBe("")));
   it("calcula los datos derivados", () => {
     const L = newLive("a", 1, 0);
     for (let s = 0; s <= 3600; s++) step(L, rd({ speed: 5, power: 200, hr: 150, pos: pos(s * 5, s * 1000, 2600 + s * .3) }), s * 1000, 200);
