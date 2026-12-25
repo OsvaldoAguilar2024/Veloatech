@@ -33,7 +33,7 @@
   small{color:var(--mut);font-size:14px;line-height:1.2;white-space:nowrap}em{font-style:normal;margin-left:5px;opacity:.8}
   .box{flex:1;min-height:0;container-type:size;display:grid;place-items:center}
   strong{font-size:min(98cqh,calc(98cqw / (var(--n) * .64)));line-height:1;font-weight:700}
-  .fill{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.fill :global(svg){height:100%;max-height:none;border:0}.c:has(.map){padding:0}.map{align-items:stretch}.map :global(> *){width:100%}.z :global(.z){width:100%;margin:0;gap:2px 10px;font-size:13px}
+  .fill{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.fill:not(.map) :global(svg),.map :global(> svg){height:100%;max-height:none;border:0}.c:has(.map){padding:0}.map{align-items:stretch}.map :global(> *){width:100%}.z :global(.z){width:100%;margin:0;gap:2px 10px;font-size:13px}
   .asc{flex:1;min-height:0;display:grid;grid-template-columns:34% minmax(0,1fr);gap:6px;text-align:left}.asc>div:first-child{align-self:center}.asc strong{display:block;font-size:min(40px,10.5cqw);letter-spacing:-.02em}.asc strong em{font-size:.5em;font-weight:600}.g{container-type:inline-size}
   .edit{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}.edit :global(*){pointer-events:none}.sel{outline:3px solid var(--acc);outline-offset:-3px}.drop{background:color-mix(in srgb,var(--acc) 30%,var(--card))}
 </style>
