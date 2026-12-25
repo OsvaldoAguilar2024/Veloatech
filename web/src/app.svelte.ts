@@ -20,12 +20,16 @@ export const app = $state({
 });
 // Chrome en Android avisa cuando se puede agregar el ícono con un botón.
 let prompt: any = null;
-addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; app.canInstall = true; });
+/** Ya se instaló en este celular. En Android el ícono y Chrome comparten este dato. */
+export const installed = $state({ yes: (() => { try { return localStorage.getItem("installed") === "1"; } catch { return false; } })() });
+function setInstalled(v: boolean) { installed.yes = v; try { v ? localStorage.setItem("installed", "1") : localStorage.removeItem("installed"); } catch { /* */ } }
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; app.canInstall = true; setInstalled(false); }); // Si Chrome la ofrece, es que no está instalada.
 /** Abierta desde el ícono, o recién agregada: se le cuenta al servidor una vez por apertura. */
 export const fromIcon = matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
 let tellIcon = fromIcon;
+if (fromIcon) setInstalled(true);
 async function reportIcon() { if (!tellIcon) return; tellIcon = false; try { await call("POST", "me/icon"); } catch { tellIcon = true; } }
-addEventListener("appinstalled", () => { prompt = null; app.canInstall = false; tellIcon = true; if (app.user) void reportIcon(); });
+addEventListener("appinstalled", () => { prompt = null; app.canInstall = false; setInstalled(true); tellIcon = true; if (app.user) void reportIcon(); });
 export async function install(): Promise<string> {
   const p = prompt; if (!p) return "none";
   prompt = null; app.canInstall = false;

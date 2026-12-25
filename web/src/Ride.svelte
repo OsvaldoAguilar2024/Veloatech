@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import Logo from "./Logo.svelte"; import Install from "./Install.svelte"; import Sponsor from "./Sponsor.svelte";
+  import Logo from "./Logo.svelte"; import Sponsor from "./Sponsor.svelte";
   import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens, announce, back, newRoute } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
   import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, PODIUM_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
   import Grid from "./Grid.svelte"; import { autoName } from "./engine";
@@ -83,7 +83,6 @@
   <button class="edit" onclick={() => (app.editing = true)}><Icon n="screen" size={28} /><span><b>Editar mis pantallas ({own.length})</b><small>Elige los datos que ves en la ruta</small></span><Icon n="go" /></button>
   <button class="pri start" onclick={toggle}><b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l16 9-16 9z" fill="currentColor" /></svg>Iniciar salida</b><small>Empieza a grabar tu recorrido</small></button>
   <p class="tip care"><Icon n="warn" />Mantén la pantalla encendida y la aplicación abierta mientras ruedas. Mira la pantalla solo cuando sea seguro.</p>
-  <Install card />
   <Sponsor />
   <p class="note v">Versión {VERSION}</p>
 {:else}
