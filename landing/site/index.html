@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VelOAtech: tu celular como ciclocomputador</title>
-<meta name="description" content="Tacómetro de velocidad, zonas de color, mapa y subidas en la pantalla de tu celular. Funciona en el navegador, sin instalar nada. Conecta sensores Bluetooth y lleva tus salidas a Strava.">
+<meta name="description" content="Tacómetro de velocidad, avisos con voz, mapa y subidas en tu celular. Funciona en el navegador, sin instalar nada. Conecta sensores Bluetooth y lleva tus salidas a Strava.">
 <meta name="claude:search" content="Página de presentación de VelOAtech, un ciclocomputador que funciona en el navegador del celular. Muestra las pantallas con tacómetro, zonas y subidas, permite probar de 1 a 10 datos y explica celulares, sensores y privacidad. Diseño azul y cian, claro y oscuro.">
 <link rel="canonical" href="https://velo.oatech.com.co/">
 <meta property="og:type" content="website"><meta property="og:locale" content="es_CO"><meta property="og:url" content="https://velo.oatech.com.co/">
-<meta property="og:title" content="VelOAtech: tu celular como ciclocomputador"><meta property="og:description" content="Tacómetro, zonas de color, mapa y subidas en el navegador. Sin instalar nada.">
+<meta property="og:title" content="VelOAtech: tu celular como ciclocomputador"><meta property="og:description" content="Tacómetro, avisos con voz, mapa y subidas en el navegador. Sin instalar nada.">
 <meta property="og:image" content="https://velo.oatech.com.co/og-2.png"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#edf1f4"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#10181e">
 <link rel="icon" href="icon-192.png"><link rel="preload" href="exo-2-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -46,7 +46,7 @@
   <div class="duo mine"><div class="say">
   <h2>La pantalla la mandas tú</h2>
     <p>Pon la cadencia arriba, deja solo la velocidad gigante o llena la pantalla con diez datos. Crea hasta diez pantallas y pásalas con el dedo: una para subir, otra para rodar en plano, otra con el mapa.</p>
-    <p>Hay 45 datos para escoger, y los principales se ven como gráfico o como número. Con un potenciómetro calcula también tu potencia normalizada, tu zona, los vatios por kilo y la carga de la salida.</p>
+    <p>Hay 47 datos para escoger, y los principales se ven como gráfico o como número. Con un potenciómetro calcula también tu potencia normalizada, tu zona, los vatios por kilo y la carga de la salida.</p>
   </div><div class="demo">
       <div class="phone"><div class="screen" id="screen" aria-live="off"></div></div>
       <div class="pick"><p id="lbl">¿Cuántos datos quieres ver?</p><div class="nums" id="nums" role="group" aria-labelledby="lbl"></div><p class="fine">Datos de ejemplo. Toca un número.</p></div>
@@ -73,6 +73,27 @@
   <figure><svg id="alti" viewBox="0 0 1080 300" role="img" aria-label="Altimetría de ejemplo: una ruta con dos subidas marcadas por color según la pendiente"></svg><figcaption class="fine">Ruta de ejemplo. Verde es suave; rojo, 11 % o más.</figcaption></figure>
   <p class="fine">Necesitas un archivo GPX, como el que exportas de Strava en la página web, o repetir una salida tuya. Sin ruta ves la altimetría de lo que ya recorriste.</p>
 </div></section>
+
+<section class="voz"><div class="wrap block">
+  <div class="duo"><div class="say">
+    <h2>Te habla para que mires la vía</h2>
+    <p class="wide">Escucha tu distancia, promedio y tiempo cada tantos kilómetros. También te recuerda tomar agua y comer, y avisa cuando empieza una subida o te sales de la ruta.</p>
+    <p><button class="btn light" id="oir" type="button">Escuchar un ejemplo</button></p>
+    <p class="fine" id="oirn" role="status">Tú decides qué avisa y cada cuánto. Viene apagado.</p>
+  </div>
+  <ul class="dice" id="dice"><li>Kilómetro 10. Promedio 24. Tiempo 25 minutos.</li><li>Toma agua.</li><li>Empieza la subida 1 de 2: 6 kilómetros al 8 por ciento.</li><li>Vas 24 segundos adelante.</li></ul></div>
+</div></section>
+
+<section class="wrap block">
+  <h2>Hecho para rodar de verdad</h2>
+  <div class="mas">
+    <div class="ri"><h3>Corre contra ti mismo</h3><p>Elige una salida tuya y repítela. Ves cuántos segundos vas adelante o atrás de tu tiempo anterior.</p>
+      <div class="barra" role="img" aria-label="Ejemplo: vas 24 segundos adelante de tu salida anterior"><b>24 segundos adelante</b><div><i class="an"></i><i class="yo"></i></div><p class="fine"><span class="k yo"></span>Tú <span class="k an"></span>Antes</p></div></div>
+    <div><h3>Vuelve por donde viniste</h3><p>¿Te perdiste o te cansaste? Un toque traza el regreso en el mapa y te avisa al llegar.</p></div>
+    <div><h3>Cuida tu bici</h3><p>Tus salidas suman kilómetros a la cadena, las llantas y los frenos. Te avisa cuando toca revisarlos.</p></div>
+    <div><h3>Pide ayuda con tu ubicación</h3><p>Abre WhatsApp con un mensaje listo y el punto exacto. Tú lo envías. Necesita datos móviles y no reemplaza a los servicios de emergencia.</p></div>
+  </div>
+</section>
 
 <section class="strava"><div class="wrap block">
   <h2>Tu salida también va a Strava</h2>
@@ -114,7 +135,7 @@
   <ol class="steps">
     <li><h3>Entra con tu correo</h3><p>Te llega un código de seis números. No hay contraseña que recordar.</p></li>
     <li><h3>Monta el celular</h3><p>Usa un soporte firme en el manubrio. Conecta los sensores si tienes.</p></li>
-    <li><h3>Rueda</h3><p>Al terminar, la salida queda en tu historial. Desde ahí la llevas a Strava.</p></li>
+    <li><h3>Rueda</h3><p>Al terminar, le pones nombre y queda en tu historial. Desde ahí la llevas a Strava.</p></li>
   </ol>
 </section>
 

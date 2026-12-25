@@ -66,3 +66,20 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const mover = h => { if (!visible) return; x += Math.min(h - antes, 60) * .012; antes = h; if (x > largo + 40) x = largo * .15; const d = Math.min(x, largo), p = ruta.getPointAtLength(d); ruta.style.strokeDasharray = `${d} ${largo}`; yo.setAttribute("cx", p.x); yo.setAttribute("cy", p.y); requestAnimationFrame(mover); };
   new IntersectionObserver(e => { const v = e[0].isIntersecting; if (v && !visible) { visible = true; antes = performance.now(); requestAnimationFrame(mover); } visible = v; }).observe(ruta.ownerSVGElement);
 }
+
+// Muestra de la voz: usa la misma voz del celular que la aplicación.
+{
+  const boton = document.getElementById("oir"), nota = document.getElementById("oirn"), li = [...document.querySelectorAll("#dice li")], S = window.speechSynthesis;
+  S?.getVoices();
+  let turno = 0;
+  const fin = () => { turno++; li.forEach(x => x.classList.remove("on")); boton.textContent = "Escuchar un ejemplo"; };
+  boton.onclick = () => {
+    if (boton.textContent === "Detener") { S.cancel(); return fin(); }
+    const orden = ["es-co", "es-us", "es-419", "es-mx"], peso = v => { const i = orden.indexOf(v.lang.toLowerCase().replace("_", "-")); return (i < 0 ? 9 : i) + (v.localService ? 0 : 20); };
+    const voz = (S?.getVoices() ?? []).filter(v => /^es\b/i.test(v.lang)).sort((a, b) => peso(a) - peso(b))[0];
+    if (!voz) { nota.textContent = "Este navegador no tiene voz en español. En la aplicación sonaría un tono con el aviso en pantalla."; return; }
+    S.cancel(); const mio = ++turno; boton.textContent = "Detener";
+    const decir = i => { if (mio !== turno) return; li.forEach((x, k) => x.classList.toggle("on", k === i)); if (i >= li.length) return fin(); const u = new SpeechSynthesisUtterance(li[i].textContent); u.voice = voz; u.lang = voz.lang; u.onend = () => setTimeout(decir, 350, i + 1); u.onerror = () => { if (mio === turno) fin(); }; S.speak(u); };
+    decir(0);
+  };
+}
