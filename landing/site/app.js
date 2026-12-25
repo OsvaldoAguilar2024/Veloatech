@@ -72,7 +72,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const boton = document.getElementById("oir"), nota = document.getElementById("oirn"), li = [...document.querySelectorAll("#dice li")], S = window.speechSynthesis;
   S?.getVoices();
   let turno = 0;
-  const fin = () => { turno++; li.forEach(x => x.classList.remove("on")); boton.textContent = "Escuchar un ejemplo"; };
+  const fin = () => { turno++; li.forEach((x, k) => x.classList.toggle("on", !k)); boton.textContent = "Escuchar un ejemplo"; };
   boton.onclick = () => {
     if (boton.textContent === "Detener") { S.cancel(); return fin(); }
     const orden = ["es-co", "es-us", "es-419", "es-mx"], peso = v => { const i = orden.indexOf(v.lang.toLowerCase().replace("_", "-")); return (i < 0 ? 9 : i) + (v.localService ? 0 : 20); };
