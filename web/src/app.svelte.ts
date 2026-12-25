@@ -3,7 +3,7 @@ import { call, ApiError } from "./api";
 import { DEFAULTS, FIELDS, MAX_SCREENS, POWER_SCREEN, type Now, type Screen } from "./fields";
 import { Sensors, type Key, type Slot } from "./ble";
 import * as db from "./db"; import { memo, rival, tick, tmAt, type Memo, type Rival } from "./coach"; import { speak, voice } from "./voice.svelte"; import type { Part } from "./bike"; import { endBack, goBack, loadPaths, nav, track as trackPath, wipePaths } from "./paths.svelte";
-import { crew, crewDone, crewTick, loadCrew, wipeCrew } from "./crew.svelte"; import { gap, splits } from "./crew";
+import { crew, hist, mark, crewDone, crewTick, loadCrew, wipeCrew } from "./crew.svelte"; import { mateGap, splits } from "./crew";
 import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
 
 export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; max_hr?: number | null; bike?: Part[]; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; map_url?: string; map_credit?: string };
@@ -130,13 +130,14 @@ let near = new Map<number, boolean>(), nearFor = "", heard = 0;
 /** Comparte mi posición si estoy grabando y avisa si alguien se separa. */
 async function group() {
   if (!app.user) return;
+  if (app.here && crew.g) mark(app.here[0], app.here[1], app.hereT);
   const m = await crewTick(!!app.live, app.here ? { lat: app.here[0], lon: app.here[1], t: app.hereT } : null, app.view === "ride");
   if (m) say(m);
   const g = crew.g, me = app.here;
   if (!g || !me || !app.live?.recording || crew.ok === heard) return;
   heard = crew.ok; const key = g.code + app.live.id; if (key !== nearFor) { near = new Map(); nearFor = key; }
   const d = nav.pos && !nav.pos.off ? nav.pos.d : null;
-  for (const t of splits(near, g.members.filter(x => !x.me && x.lat != null && (x.ago ?? 0) < 120).map(x => ({ mate: x, gap: gap(me, [x.lat!, x.lon!], app.track, nav.path, d) })))) announce(t);
+  for (const t of splits(near, g.members.filter(x => !x.me && x.lat != null && (x.ago ?? 0) < 120).map(x => ({ mate: x, gap: mateGap(x, crew.ok, me, hist, app.track, nav.path, d) })))) announce(t);
 }
 let mem: Memo | null = null, memFor = "";
 export const newRoute = () => { mem = null; }; // Una ruta nueva reinicia lo ya avisado.

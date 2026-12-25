@@ -1,7 +1,7 @@
 <script lang="ts">
   // A qué distancia va cada quien. Primero los que están en ruta, del más cercano al más lejano.
-  import { app } from "./app.svelte"; import { crew } from "./crew.svelte"; import { agoText, color, gap, gapText, initials, OLD } from "./crew"; import { nav } from "./paths.svelte";
-  const rows = $derived((crew.g?.members ?? []).filter(m => !m.me).map(m => ({ m, g: m.lat != null && app.here ? gap(app.here, [m.lat, m.lon!], app.track, nav.path, nav.pos && !nav.pos.off ? nav.pos.d : null) : null })).sort((a, b) => (a.g?.m ?? 1e9) - (b.g?.m ?? 1e9)));
+  import { app } from "./app.svelte"; import { crew, hist } from "./crew.svelte"; import { agoText, color, gapText, mateGap, initials, OLD } from "./crew"; import { nav } from "./paths.svelte";
+  const rows = $derived((crew.g?.members ?? []).filter(m => !m.me).map(m => ({ m, g: m.lat != null && app.here ? mateGap(m, crew.ok, app.here, hist, app.track, nav.path, nav.pos && !nav.pos.off ? nav.pos.d : null) : null })).sort((a, b) => (a.g?.m ?? 1e9) - (b.g?.m ?? 1e9)));
   const lost = $derived(app.now.t - crew.ok > 45e3);
 </script>
 {#if !crew.g}<p class="msg"><b>Sin grupo</b>Créalo o únete desde la pantalla de inicio</p>

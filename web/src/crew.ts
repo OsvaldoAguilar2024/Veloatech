@@ -21,10 +21,22 @@ export function gap(me: LL, him: LL, track: LL[], path: Path | null, d: number |
     for (let i = 0; i < path.lat.length; i++) { const at = i * path.step; if ((best == null || Math.abs(at - d) < Math.abs(best - d)) && far(him, [path.lat[i], path.lon[i]]) < NEAR) best = at; }
     if (best != null) return { m: Math.max(line, Math.abs(best - d)), side: best > d ? "adelante" : "atrás" };
   }
+  // Yo puedo estar unos puntos antes del final: se compara dónde iba cuando el compañero mandó su posición.
   const t = track.slice(-4000);
-  let sum = t.length ? far(me, t[t.length - 1]) : 0;
-  for (let i = t.length - 1; i >= 0; i--) { if (far(him, t[i]) < NEAR) return { m: Math.max(line, sum), side: "atrás" }; if (i) sum += far(t[i], t[i - 1]); }
+  let s = -1, best = Infinity;
+  for (let i = t.length - 1; i >= Math.max(0, t.length - 200); i--) { const x = far(me, t[i]); if (x < best) { best = x; s = i; } }
+  if (s >= 0 && best < 100) for (const [way, side] of [[-1, "atrás"], [1, "adelante"]] as const) {
+    let sum = 0;
+    for (let i = s; i >= 0 && i < t.length; i += way) { if (i !== s) sum += far(t[i], t[i - way]); if (far(him, t[i]) < NEAR) return { m: Math.max(line, sum), side }; }
+  }
   return { m: line, side: "" };
+}
+/** Dónde iba yo en ese momento. Así dos que van juntos no se ven atrás el uno al otro. */
+export type Spot = { t: number; at: LL };
+export function when(hist: Spot[], t: number): LL | null { let b: Spot | null = null; for (const h of hist) if (!b || Math.abs(h.t - t) < Math.abs(b.t - t)) b = h; return b?.at ?? null; }
+export function mateGap(m: Mate, ok: number, here: LL, hist: Spot[], track: LL[], path: Path | null, d: number | null): Gap {
+  const ago = m.ago ?? 0, me = ago <= 60 ? when(hist, ok - ago * 1000) ?? here : here;
+  return gap(me, [m.lat!, m.lon!], track, path, d == null ? null : Math.max(0, d - far(here, me)));
 }
 export const gapText = (g: Gap) => (g.m < 30 ? "Contigo" : `${g.side ? "" : "a "}${g.m < 1000 ? `${nf(Math.round(g.m / 10) * 10)} m` : `${nf(g.m / 1000, 1)} km`}${g.side ? ` ${g.side}` : ""}`);
 export const agoText = (s: number) => (s < 90 ? `hace ${Math.round(s)} s` : s < 5400 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`);

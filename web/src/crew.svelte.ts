@@ -1,5 +1,5 @@
 /** Grupo en curso: se pregunta al servidor cada pocos segundos, solo con la app a la vista. */
-import { ApiError, call } from "./api"; import { readCode, type Crew } from "./crew";
+import { ApiError, call } from "./api"; import { readCode, type Crew, type Spot } from "./crew";
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k: string, v: string | null) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* */ } };
 class Store {
@@ -7,6 +7,9 @@ class Store {
   hide = $state(get("crew-hide") === "1"); invite = $state<string | null>(null);
 }
 export const crew = new Store();
+/** Mis últimos 90 segundos, solo en memoria. */
+export const hist: Spot[] = [];
+export function mark(lat: number, lon: number, t: number) { if (hist[hist.length - 1]?.t !== t) hist.push({ t, at: [lat, lon] }); while (hist.length && t - hist[0].t > 90e3) hist.shift(); }
 export const HOW = 10e3;
 let busy = false, next = 0, pub = false, rolling = false;
 type R = { group: Crew | null };

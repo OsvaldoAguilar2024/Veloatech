@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { gap, gapText, readCode, splits, type LL, type Mate } from "./crew"; import { buildPath } from "./path";
+import { mateGap, gap, gapText, readCode, splits, type LL, type Mate } from "./crew"; import { buildPath } from "./path";
 const M = 1 / 111195, at = (m: number): LL => [4.8 + m * M, -74], track = Array.from({ length: 201 }, (_, i) => at(i * 10));
 const mate = (id: number): Mate => ({ id, name: "Beto P.", me: false, owner: false, state: "on", lat: 0, lon: 0, ago: 0 });
 test("quien viene por mi recorrido va atrás, medido por la vía", () => {
@@ -20,3 +20,8 @@ test("avisa una vez y se rearma", () => {
   expect([1500, 300, 800, 1100, 1300, 900, 1200, 400, 1200].map(s)).toEqual([0, 0, 0, 1, 0, 0, 0, 0, 1]);
 });
 test("código o enlace", () => { expect(readCode(" abcd-2345 ")).toBe("ABCD2345"); expect(readCode("https://app.x.co/#g=ABCD2345")).toBe("ABCD2345"); expect(readCode("hola")).toBeNull(); });
+test("dos que van juntos se ven juntos aunque el dato llegue tarde", () => {
+  const hist = Array.from({ length: 60 }, (_, i) => ({ t: i * 1000, at: at(1530 + i * 8) })), m = { ...mate(1), lat: at(1530 + 47 * 8)[0], lon: -74, ago: 12 };
+  expect(gapText(mateGap(m, 59000, at(1530 + 59 * 8), hist, track, null, null))).toBe("Contigo");
+});
+test("quien ya va por donde yo pasé después, va adelante", () => { const g = gap(at(1500), at(1800), track, null, null); expect(g.side).toBe("adelante"); expect(Math.round(g.m / 100)).toBe(3); });
