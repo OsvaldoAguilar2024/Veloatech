@@ -19,6 +19,7 @@ class User(AbstractUser):
     email = models.EmailField("correo", unique=True)
     name = models.CharField("nombre", max_length=80)
     city = models.CharField("ciudad", max_length=80, blank=True)
+    country = models.CharField("país", max_length=2, blank=True, default="")  # código de dos letras; ZZ = otro
     ftp = models.PositiveSmallIntegerField("FTP (W)", default=200, validators=[MinValueValidator(50), MaxValueValidator(500)])
     wheel_mm = models.PositiveSmallIntegerField("rueda (mm)", default=2105, validators=[MinValueValidator(1000), MaxValueValidator(2500)])
     weight_kg = models.PositiveSmallIntegerField("peso (kg)", null=True, blank=True, validators=[MinValueValidator(30), MaxValueValidator(250)])
@@ -55,7 +56,7 @@ class LoginCode(models.Model):
 
 class Consent(models.Model):
     """Historial de autorizaciones: nunca se edita, cada cambio agrega un registro."""
-    KINDS = [("account", "Cuenta y rutas"), ("heart", "Pulso (dato de salud)"), ("ads", "Publicidad por correo"), ("group", "Ubicación en un grupo"), ("race", "Clasificación en un alto")]
+    KINDS = [("account", "Cuenta y rutas"), ("heart", "Pulso (dato de salud)"), ("ads", "Publicidad por correo"), ("group", "Ubicación en un grupo"), ("race", "Clasificación en un alto"), ("terms", "Términos de uso")]
     user = models.ForeignKey(User, models.CASCADE, related_name="consents")
     kind = models.CharField("tipo", max_length=10, choices=KINDS)
     granted = models.BooleanField("autoriza")
@@ -85,6 +86,15 @@ class Ride(models.Model):
         constraints = [models.UniqueConstraint(fields=["user", "client_id"], name="una_vez_por_salida")]
 
 
+class Alto(models.Model):
+    """Subida creada por un ciclista a partir de una salida suya. Solo la usa quien la creó, en sus grupos."""
+    MAX = 20
+    user = models.ForeignKey(User, models.CASCADE, related_name="altos")
+    name = models.CharField("nombre", max_length=40)
+    data = models.JSONField()  # {a, b, gain, pts: [[lat, lon]]}; a y b: salida y meta, en metros desde el primer punto
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class Group(models.Model):
     """Rodada en grupo. Vence sola; al borrarse se van también las posiciones."""
     HOURS, MAX = 24, 30
@@ -92,6 +102,7 @@ class Group(models.Model):
     name = models.CharField("nombre", max_length=40)
     owner = models.ForeignKey(User, models.CASCADE, related_name="+")
     alto = models.CharField(max_length=20, blank=True, default="")  # subida que se compite; vacío = no hay
+    hill = models.JSONField(null=True, default=None)  # copia del alto creado por el organizador: así sirve aunque lo borre, y se va con el grupo
     blocked = models.JSONField(default=list)  # ids de quienes sacó el organizador
     expires_at = models.DateTimeField(db_index=True)
 

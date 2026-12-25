@@ -7,10 +7,10 @@ from .models import Consent, Ride, Sponsor, User
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
-    list_display = ("email", "name", "city", "has_icon", "rides_n", "date_joined")
+    list_display = ("email", "name", "city", "country", "has_icon", "rides_n", "date_joined")
     list_filter = (("icon_since", admin.EmptyFieldListFilter),)
     search_fields = ("email", "name", "city")
-    fields = ("email", "name", "city", "ftp", "wheel_mm", "is_active", "icon_since", "icon_seen", "date_joined", "last_login")
+    fields = ("email", "name", "city", "country", "ftp", "wheel_mm", "is_active", "icon_since", "icon_seen", "date_joined", "last_login")
     readonly_fields = ("icon_since", "icon_seen", "date_joined", "last_login")
 
     def get_queryset(self, request):

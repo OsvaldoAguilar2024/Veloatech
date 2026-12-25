@@ -1,8 +1,8 @@
 <script lang="ts">
   // Clasificación del alto: primero los que llegaron, después los que vienen subiendo.
-  import { app } from "./app.svelte"; import { crew } from "./crew.svelte"; import { altoOf } from "./altos"; import { along, gapShort, podium, WIDE } from "./podium"; import { hms, nf } from "./format"; import Icon from "./Icon.svelte"; import type { Mate } from "./crew";
+  import { app } from "./app.svelte"; import { crew, hillOf } from "./crew.svelte"; import { along, gapShort, podium, WIDE } from "./podium"; import { hms, nf } from "./format"; import Icon from "./Icon.svelte"; import type { Mate } from "./crew";
   let { card = false }: { card?: boolean } = $props();
-  const g = $derived(crew.g), a = $derived(altoOf(g?.alto)), rows = $derived(podium(g?.members ?? []));
+  const g = $derived(crew.g), a = $derived(hillOf(g)), rows = $derived(podium(g?.members ?? []));
   const here = (m: Mate) => (m.me ? app.here : m.lat != null ? [m.lat, m.lon!] : null);
   const rest = $derived((g?.members ?? []).filter(m => m.race && m.at == null).map(m => { const p = here(m), x = a && p ? along(a.pts, p[0], p[1]) : null, left = x && x.off < WIDE && x.d > a!.a && x.d < a!.b ? a!.b - x.d : null; return { m, left }; }).sort((x, y) => (x.left ?? 1e9) - (y.left ?? 1e9)));
   const no = $derived((g?.members ?? []).filter(m => !m.race).length);

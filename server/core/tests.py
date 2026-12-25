@@ -26,7 +26,7 @@ class Api(TestCase):
     def signup(self, email="ana@x.co", **kw):
         r = self.post("auth/verify", {"email": email, "code": self.code(email)})
         self.assertTrue(r.json()["needs_signup"])
-        return self.post("auth/signup", {"name": "Ana", "city": "Bogotá", "adult": True, "account": True, **kw})
+        return self.post("auth/signup", {"name": "Ana", "city": "Bogotá", "country": "CO", "terms": True, "adult": True, "account": True, **kw})
 
     def ride(self, **kw):
         return {"client_id": str(uuid.uuid4()), "name": "Salida", "started_at": 1766400000000, "moving_s": 100, "gap_s": 0, "distance_m": 900.5,
@@ -34,7 +34,7 @@ class Api(TestCase):
 
     def test_signup_and_return(self):
         self.assertEqual(self.signup().status_code, 200)
-        self.assertEqual(Consent.objects.count(), 3)
+        self.assertEqual(Consent.objects.count(), 4)
         self.post("auth/logout", {})
         r = self.post("auth/verify", {"email": "ana@x.co", "code": self.code("ANA@x.co")})
         self.assertEqual(r.json()["user"]["name"], "Ana")
@@ -264,7 +264,7 @@ class Api(TestCase):
         g = self.post("group", {"name": "Patios", "accept": True}, c=a).json()["group"]
         code = g["code"]
         info = b.get(f"/api/group/{code.lower()}").json()
-        self.assertEqual(info, {"name": "Patios", "by": "Ana R.", "alto": "", "n": 1, "joined": False})
+        self.assertEqual(info, {"name": "Patios", "by": "Ana R.", "alto": "", "hill": None, "n": 1, "joined": False})
         self.assertEqual(self.post("group/join", {"code": code}, c=b).status_code, 400)
         self.assertEqual(self.post("group/join", {"code": "ZZZZZZZZ", "accept": True}, c=b).status_code, 404)
         self.assertEqual(self.post("group/join", {"code": code, "accept": True}, c=b).status_code, 200)
@@ -356,3 +356,33 @@ class Api(TestCase):
         self.assertEqual((Group.objects.count(), Member.objects.count()), (1, 2))
         a.delete("/api/me")
         self.assertTrue(b.get("/api/group").json()["group"]["mine"])
+
+    def test_country_and_terms(self):
+        self.assertEqual(self.signup(terms=False).status_code, 400)
+        self.assertEqual(self.post("auth/signup", {"name": "Ana", "city": "Lima", "country": "XX", "terms": True, "adult": True, "account": True}).status_code, 400)
+        u = self.post("auth/signup", {"name": "Ana", "city": "Lima", "country": "PE", "terms": True, "adult": True, "account": True}).json()["user"]
+        self.assertEqual((u["country"], u["terms_ok"]), ("PE", True))
+        Consent.objects.filter(kind="terms").delete()
+        self.assertFalse(self.client.get("/api/me").json()["user"]["terms_ok"])
+        self.assertTrue(self.post("me/consents", {"kind": "terms", "granted": True}).json()["user"]["terms_ok"])
+        self.assertContains(self.client.get("/terminos/"), "piloto gratuito")
+
+    def test_own_alto(self):
+        self.signup()
+        up = [[4.7 + i * .0005, -74.0] for i in range(41)]  # unos 2,2 km
+        bad = {"name": "Alto", "a": 150, "b": 2000, "gain": 10, "pts": up}
+        self.assertEqual(self.post("altos", bad).status_code, 400)  # casi plano
+        self.assertEqual(self.post("altos", {**bad, "gain": 120, "b": 9000}).status_code, 400)  # más largo que el trazado
+        a = self.post("altos", {**bad, "gain": 120, "name": "La Cuchilla"}).json()["alto"]
+        g = self.post("group", {"name": "Domingo", "accept": True, "alto": a["id"], "race": True}).json()["group"]
+        self.assertEqual((g["alto"], g["hill"]), (a["id"], {"name": "La Cuchilla"}))
+        self.client.delete("/api/altos/" + a["id"][1:], HTTP_X_CSRFTOKEN="x")
+        self.assertEqual(len(self.client.get("/api/group/hill").json()["hill"]["pts"]), 41)  # el grupo conserva su copia
+        self.post("auth/logout", {})
+        self.signup("beto@x.co")
+        self.assertIsNone(self.client.get("/api/group/hill").json()["hill"])
+        b = self.post("altos", {**bad, "gain": 120}).json()["alto"]
+        self.assertEqual(self.client.get("/api/group/" + g["code"]).json()["hill"], "La Cuchilla")
+        self.post("group/join", {"code": g["code"], "accept": True})
+        self.assertEqual(self.post("group/alto", {"alto": b["id"]}).status_code, 403)  # no organiza
+        self.assertIn("altos", self.client.get("/api/me/export").json())

@@ -6,7 +6,7 @@ import * as db from "./db"; import { memo, rival, tick, tmAt, type Memo, type Ri
 import { raceFix, raceNews, crew, hist, mark, crewDone, crewTick, loadCrew, wipeCrew } from "./crew.svelte"; import { mateGap, splits } from "./crew";
 import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
 
-export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; max_hr?: number | null; bike?: Part[]; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; map_url?: string; map_credit?: string };
+export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; max_hr?: number | null; bike?: Part[]; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; terms_ok?: boolean; country?: string; map_url?: string; map_credit?: string };
 function mapPref() { try { return localStorage.getItem("map") !== "0"; } catch { return true; } }
 export function setMap(on: boolean) { app.map = on; try { localStorage.setItem("map", on ? "1" : "0"); } catch { /* */ } }
 type Row = Omit<Ride, "points"> & { synced: boolean; rejected?: string };

@@ -22,7 +22,9 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 import logging
 
 from .mail import MailError, icon_mail, send_code, send_icon
-from .models import Consent, Group, LoginCode, Member, Ride, Sponsor, User
+from .countries import COUNTRIES
+from .laws import LAWS
+from .models import Alto, Consent, Group, LoginCode, Member, Ride, Sponsor, User
 
 log = logging.getLogger(__name__)
 CODE_MINUTES, MAX_ATTEMPTS, MAX_POINTS = 10, 5, 60_000
@@ -74,11 +76,19 @@ def text(data, key, limit, required=True):
     return v
 
 
+def country_code(d):
+    v = str(d.get("country") or "").upper()
+    if v not in COUNTRIES:
+        raise Bad("Escoge tu país")
+    return v
+
+
 def user_json(u):
-    return {"id": u.pk, "email": u.email, "name": u.name, "city": u.city, "ftp": u.ftp, "wheel_mm": u.wheel_mm,
+    return {"id": u.pk, "email": u.email, "name": u.name, "city": u.city, "country": u.country, "ftp": u.ftp, "wheel_mm": u.wheel_mm,
             "weight_kg": u.weight_kg, "max_hr": u.max_hr, "bike": u.bike, "screens": u.screens,
             "heart": u.allows("heart"), "ads": u.allows("ads"), "staff": u.is_staff,
             "policy_ok": u.consents.filter(kind="account", granted=True, policy_version=settings.POLICY_VERSION).exists() or not settings.POLICY_READY,
+            "terms_ok": u.consents.filter(kind="terms", granted=True, policy_version=settings.TERMS_VERSION).exists(),
             "map_url": settings.MAP_URL, "map_credit": settings.MAP_CREDIT}
 
 
@@ -180,9 +190,13 @@ def auth_signup(request):
         raise Bad("El piloto es para mayores de 18 años")
     if d.get("account") is not True:
         raise Bad("Necesitamos tu autorización para crear la cuenta")
+    if d.get("terms") is not True:
+        raise Bad("Lee y acepta los términos de uso para crear la cuenta")
+    country = country_code(d)
     try:
         with transaction.atomic():
-            user = User.objects.create_user(v["email"], name=name, city=city)
+            user = User.objects.create_user(v["email"], name=name, city=city, country=country)
+            Consent.objects.create(user=user, kind="terms", granted=True, policy_version=settings.TERMS_VERSION)
             Consent.objects.bulk_create([
                 Consent(user=user, kind=k, granted=d.get(k) is True, policy_version=settings.POLICY_VERSION)
                 for k in ("account", "heart", "ads")])
@@ -213,6 +227,8 @@ def me(request):
             u.name = text(d, "name", 80)
         if "city" in d:
             u.city = text(d, "city", 80)
+        if "country" in d:
+            u.country = country_code(d)
         for k in ("ftp", "wheel_mm"):
             if k in d:
                 setattr(u, k, int(d[k]))
@@ -247,6 +263,9 @@ def consents(request):
     if kind == "account" and granted:  # acepta la versión vigente de la política
         Consent.objects.create(user=request.user, kind=kind, granted=True, policy_version=settings.POLICY_VERSION)
         return {"user": user_json(request.user)}
+    if kind == "terms" and granted:
+        Consent.objects.create(user=request.user, kind=kind, granted=True, policy_version=settings.TERMS_VERSION)
+        return {"user": user_json(request.user)}
     if kind not in ("heart", "ads"):
         raise Bad("Esa autorización se retira borrando la cuenta")
     with transaction.atomic():
@@ -278,6 +297,7 @@ def export(request):
                             "alto": m.group.alto, "compite": m.race, "llegada_ms": m.top_at, "segundos": m.top_s},
             "cuenta": user_json(u), "icono": {"desde": u.icon_since, "ultima_vez": u.icon_seen},
             "autorizaciones": list(u.consents.values("kind", "granted", "policy_version", "created_at")),
+            "altos": [alto_json(x) for x in u.altos.all()],
             "salidas": [ride_json(r, True) for r in u.rides.all()]}
 
 
@@ -380,7 +400,7 @@ def group_json(m):
     if not m:
         return {"group": None}
     g, now = m.group, timezone.now()
-    return {"group": {"code": g.code, "name": g.name, "alto": g.alto, "mine": g.owner_id == m.user_id, "expires": int(g.expires_at.timestamp() * 1000), "members": [
+    return {"group": {"code": g.code, "name": g.name, "alto": g.alto, "hill": g.hill and {"name": g.hill["name"]}, "mine": g.owner_id == m.user_id, "expires": int(g.expires_at.timestamp() * 1000), "members": [
         {"id": x.pk, "name": short_name(x.user), "me": x.pk == m.pk, "owner": x.user_id == g.owner_id, "state": x.state, "lat": x.lat, "lon": x.lon, "race": x.race, "at": x.top_at, "s": x.top_s,
          "ago": int((now - x.seen_at).total_seconds()) if x.seen_at else None} for x in g.members.select_related("user").order_by("id")]}}
 
@@ -416,11 +436,54 @@ ALTOS = {"arepas", "patios"}  # el trazado de cada uno está en web/src/altos.ts
 NO_TOP = {"top_at": None, "top_s": None}
 
 
-def alto_id(d):
-    v = d.get("alto") or ""
-    if v and v not in ALTOS:
+def alto_json(x):
+    return {"id": f"u{x.pk}", "name": x.name, **x.data}
+
+
+def pick_alto(u, d):
+    """Uno de los de la aplicación, o uno creado por quien organiza. Devuelve el id y la copia que viaja con el grupo."""
+    v = str(d.get("alto") or "")
+    if not v or v in ALTOS:
+        return v, None
+    x = u.altos.filter(pk=int(v[1:])).first() if re.fullmatch(r"u\d{1,9}", v) else None
+    if not x:
         raise Bad("Ese alto no está disponible")
-    return v
+    return v, alto_json(x)
+
+
+def meters(p):
+    r, d = math.pi / 180, 0
+    for (a, b), (c, e) in zip(p, p[1:]):
+        d += math.hypot((c - a) * 110574, (e - b) * 111320 * math.cos(a * r))
+    return d
+
+
+@api("GET", "POST")
+def altos(request):
+    u = request.user
+    if request.method == "GET":
+        return {"altos": [alto_json(x) for x in u.altos.order_by("name")]}
+    d = request.data
+    name, pts = text(d, "name", 40), d.get("pts")
+    if not isinstance(pts, list) or not 5 <= len(pts) <= 1200 or not all(isinstance(p, list) and len(p) == 2 for p in pts):
+        raise Bad("Datos inválidos")
+    pts = [[round(num(la, -90, 90), 6), round(num(lo, -180, 180), 6)] for la, lo in pts]
+    a, b, gain = num(d.get("a"), 0, 5000), num(d.get("b"), 0, 60000), num(d.get("gain"), 0, 5000)
+    # Solo subidas: competir bajando es peligroso.
+    if not 500 <= b - a <= 40000 or b > meters(pts) * 1.02 or gain < 20 or gain / (b - a) < .02:
+        raise Bad("Debe ser una subida de al menos 500 m de largo y 2 % de pendiente")
+    with transaction.atomic():
+        User.objects.select_for_update().get(pk=u.pk)
+        if u.altos.count() >= Alto.MAX:
+            raise Bad(f"Ya tienes {Alto.MAX} altos. Borra uno para crear otro.")
+        x = Alto.objects.create(user=u, name=name, data={"a": round(a), "b": round(b), "gain": round(gain), "pts": pts})
+    return {"alto": alto_json(x)}
+
+
+@api("DELETE")
+def alto_detail(request, pk):
+    request.user.altos.filter(pk=pk).delete()
+    return {"ok": True}
 
 
 def set_race(m, on):
@@ -448,9 +511,9 @@ def group(request):
     if request.method == "POST":
         name = text(request.data, "name", 40)
         must_accept(request.data)
-        alto = alto_id(request.data)
+        alto, hill = pick_alto(u, request.data)
         with transaction.atomic():
-            g = Group.objects.create(alto=alto, code="".join(secrets.choice(ALPHABET) for _ in range(8)), name=name, owner=u,
+            g = Group.objects.create(alto=alto, hill=hill, code="".join(secrets.choice(ALPHABET) for _ in range(8)), name=name, owner=u,
                                      expires_at=timezone.now() + timedelta(hours=Group.HOURS))
             m = enter_group(u, g)
             set_race(m, bool(alto) and request.data.get("race") is True)
@@ -458,10 +521,17 @@ def group(request):
 
 
 @api("GET")
+def group_hill(request):
+    """El trazado del alto creado por el organizador. Aparte, para no mandarlo con cada posición."""
+    m = my_member(request.user)
+    return {"hill": m.group.hill if m else None}
+
+
+@api("GET")
 def group_info(request, code):
     """Lo que ve quien recibe el enlace antes de decidir si se une. Sin nombres de los demás ni posiciones."""
     g = find_group(request.user, code)
-    return {"name": g.name, "by": short_name(g.owner), "alto": g.alto, "n": g.members.count(), "joined": g.members.filter(user=request.user).exists()}
+    return {"name": g.name, "by": short_name(g.owner), "alto": g.alto, "hill": g.hill and g.hill["name"], "n": g.members.count(), "joined": g.members.filter(user=request.user).exists()}
 
 
 @api("POST")
@@ -496,15 +566,15 @@ def group_pos(request):
 @api("POST")
 def group_alto(request):
     """Quien organiza escoge el alto. Al cambiarlo se borran los tiempos y cada quien vuelve a decidir si compite."""
-    m, alto = my_member(request.user), alto_id(request.data)
+    m, (alto, hill) = my_member(request.user), pick_alto(request.user, request.data)
     if not m or m.group.owner_id != request.user.pk:
         raise Bad("Solo quien organiza puede escoger el alto", 403)
     if m.group.alto != alto:
         with transaction.atomic():
             for x in m.group.members.filter(race=True):
                 set_race(x, False)
-            m.group.alto = alto
-            m.group.save(update_fields=["alto"])
+            m.group.alto, m.group.hill = alto, hill
+            m.group.save(update_fields=["alto", "hill"])
             m.race = False
             set_race(m, bool(alto) and request.data.get("race") is True)
     return group_json(m)
@@ -591,12 +661,16 @@ def healthz(request):
 
 
 def privacy(request):
-    return render(request, "privacy_v1.html" if settings.POLICY_READY else "privacy.html", {"s": settings})
+    return render(request, "privacy_v1.html" if settings.POLICY_READY else "privacy.html", {"s": settings, "laws": LAWS})
 
 
 def missing_icon():
     """A quién le falta el ícono y se le puede escribir: máximo dos veces, con una semana entre las dos."""
     return User.objects.filter(is_active=True, icon_since=None, icon_mails__lt=2).exclude(icon_mail_at__gt=timezone.now() - timedelta(days=6, hours=12))
+
+
+def terms(request):
+    return render(request, "terms.html", {"s": settings})
 
 
 @staff_member_required
@@ -623,6 +697,7 @@ def panel(request):
     m = request.GET.get("m", "")
     said = {"": "", "prueba": f"Te mandamos la prueba a {request.user.email}.", "error": "No salieron los correos. Intenta de nuevo en unos minutos.",
             "0": "No había nadie a quien escribirle.", "1": "Listo: salió 1 correo."}.get(m, f"Listo: salieron {m} correos." if m.isdigit() else "")
+    where = [(COUNTRIES.get(x["country"], "Sin dato"), x["n"]) for x in User.objects.values("country").annotate(n=Count("id")).order_by("-n")]
     pend = list(missing_icon())
     subject, body, _ = icon_mail(pend[0].name if pend else request.user.name)
     now = timezone.now()
@@ -632,7 +707,7 @@ def panel(request):
     r = Ride.objects.aggregate(n=Count("id"), ok=Count("id", filter=Q(gap_s__lt=60)), km=Sum("distance_m"))
     pct = lambda a, b: f"{100*a/b:.0f}%" if b else "Sin datos aún"
     people = User.objects.annotate(n=Count("rides")).order_by("-date_joined")
-    return render(request, "panel.html", {"s": settings, "said": said, "pend": pend, "subject": subject, "body": body, "people": people[:200], "rows": [
+    return render(request, "panel.html", {"s": settings, "said": said, "where": where, "pend": pend, "subject": subject, "body": body, "people": people[:200], "rows": [
         ("Ciclistas registrados", User.objects.count()),
         ("Con el ícono en el celular", User.objects.filter(icon_since__isnull=False).count()),
         ("Activos en los últimos 7 días", User.objects.filter(rides__started_at__gte=now - timedelta(days=7)).distinct().count()),

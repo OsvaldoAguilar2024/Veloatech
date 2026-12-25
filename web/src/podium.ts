@@ -4,6 +4,7 @@ export const WIDE = 45, TIE = 2; // metros a cada lado de la vía; segundos que 
 const sizes = new WeakMap<LL[], number[]>();
 const rad = Math.PI / 180, dy = 110574, dx = (la: number) => 111320 * Math.cos(la * rad);
 function cum(p: LL[]) { let d = sizes.get(p); if (!d) { d = [0]; for (let i = 1; i < p.length; i++) d.push(d[i - 1] + Math.hypot((p[i][0] - p[i - 1][0]) * dy, (p[i][1] - p[i - 1][1]) * dx(p[i][0]))); sizes.set(p, d); } return d; }
+export const size = (p: LL[]) => cum(p)[p.length - 1] ?? 0;
 /** Metros recorridos por la vía hasta el punto más cercano, y a cuánto está de ella. */
 export function along(p: LL[], la: number, lo: number): { d: number; off: number } {
   const D = cum(p), k = dx(la); let off = Infinity, d = 0;

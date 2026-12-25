@@ -17,7 +17,7 @@
 <h2>3. Categorías de Datos Tratados y Finalidades</h2>
 <h3>3.1 Datos de cuenta y perfil (finalidad principal — ejecución del servicio)</h3>
 <ul>
-<li><strong>Datos:</strong> nombre, correo electrónico, ciudad y, de forma opcional, peso corporal (para cálculo de relación potencia/peso, W/kg) y componentes de la bicicleta con su kilometraje.</li>
+<li><strong>Datos:</strong> nombre, correo electrónico, ciudad, país y, de forma opcional, peso corporal (para cálculo de relación potencia/peso, W/kg) y componentes de la bicicleta con su kilometraje.</li>
 <li><strong>Finalidad:</strong> crear y autenticar la cuenta, sincronizar el historial entre dispositivos y prestar las funciones centrales del piloto.</li>
 </ul>
 <h3>3.2 Datos de telemetría y actividades (finalidad principal — prestación del servicio)</h3>
@@ -40,6 +40,14 @@
 <li><strong>Quién los ve:</strong> únicamente los integrantes del grupo. Un integrante puede compartir por fuera la imagen del podio, con el nombre, la inicial y el tiempo de quienes aceptaron competir.</li>
 <li><strong>Autorización:</strong> competir es voluntario y no es condición para rodar en grupo. El titular puede retirarse en cualquier momento y su tiempo se borra de inmediato.</li>
 <li><strong>Conservación:</strong> los tiempos se borran con el grupo, a las 24 horas de creado, o cuando el titular sale de él. Las imágenes ya compartidas por los integrantes quedan fuera del control del responsable.</li>
+</ul>
+<h3>3.2.3 Altos creados por el titular (opcional)</h3>
+<ul>
+<li><strong>Datos:</strong> nombre que el titular le pone a la subida, trazado de ese tramo de vía, longitud y desnivel. Salen de una salida suya. No incluyen la fecha, el tiempo ni el resto del recorrido.</li>
+<li><strong>Finalidad:</strong> cronometrar esa subida en los grupos que el titular organice.</li>
+<li><strong>Quién los ve:</strong> los integrantes de los grupos en los que el titular la escoja. No hay un catálogo público.</li>
+<li><strong>Medida de protección:</strong> la aplicación excluye los 200 metros alrededor del punto donde empezó y donde terminó la salida, para no revelar un domicilio.</li>
+<li><strong>Conservación:</strong> hasta que el titular borre el alto o su cuenta. La copia usada en un grupo se borra con el grupo, a las 24 horas de creado.</li>
 </ul>
 <h3>3.3 Datos de seguridad técnica (interés legítimo / prevención de fraude y estabilidad)</h3>
 <ul>
@@ -98,6 +106,12 @@
 <p>Si el titular considera que su solicitud no fue atendida adecuadamente o que se vulneró la normativa de protección de datos, puede presentar una reclamación ante la Superintendencia de Industria y Comercio (SIC) de Colombia, previo agotamiento del trámite de consulta o reclamo ante el responsable.</p>
 <h2>10. Restricción de Edad (Piloto)</h2>
 <p>El piloto de VelOAtech está destinado exclusivamente a personas mayores de 18 años. Si se detecta el registro de un menor de edad sin la autorización legal correspondiente, se procederá al bloqueo y depuración de la información en los términos de ley.</p>
-<h2>11. Cambios a la Política</h2>
+<h2>11. Usuarios fuera de Colombia</h2>
+<p>OA Tech opera desde Colombia y aplica esta política a todos los usuarios, sin importar su país. El titular conserva además los derechos que le reconozca la ley de su lugar de residencia y puede ejercerlos por el canal de privacidad indicado en el numeral 1. También puede acudir a la autoridad de su país, cuando exista.</p>
+<ul>
+{% for c, ley, aut in laws %}<li><strong>{{ c }}:</strong> {{ ley }}{% if aut %}. Autoridad: {{ aut }}{% endif %}.</li>
+{% endfor %}</ul>
+<p>En los países que no aparecen en la lista, OA Tech aplica las garantías de la ley colombiana. Al crear la cuenta, el titular autoriza que sus datos se traten en Colombia y en los países donde están los proveedores del numeral 5, entre ellos Estados Unidos.</p>
+<h2>12. Cambios a la Política</h2>
 <p>Cualquier modificación sustancial en finalidades, categorías de datos sensibles o encargados será comunicada antes de su implementación (por correo, aviso en la aplicación o actualización de versión) y, cuando la ley lo exija, requerirá nueva autorización.</p>
 <p><a href="/">Volver a la aplicación</a></p></html>

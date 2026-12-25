@@ -1,8 +1,8 @@
 <script lang="ts">
   // Imagen del podio para WhatsApp. Se arma en el celular.
-  import { say } from "./app.svelte"; import { crew } from "./crew.svelte"; import { altoOf } from "./altos"; import { podium } from "./podium"; import { drawPodium } from "./card"; import { canSend, exo, save, send } from "./send"; import Icon from "./Icon.svelte";
+  import { say } from "./app.svelte"; import { crew, hillOf } from "./crew.svelte"; import { podium } from "./podium"; import { drawPodium } from "./card"; import { canSend, exo, save, send } from "./send"; import Icon from "./Icon.svelte";
   let open = $state(false), cv = $state<HTMLCanvasElement>(), file = $state.raw<File | null>(null), fonts = $state(false), photo = $state.raw<ImageBitmap | null>(null), input = $state<HTMLInputElement>();
-  const g = $derived(crew.g), a = $derived(altoOf(g?.alto)), rows = $derived(podium(g?.members ?? [])), key = $derived(JSON.stringify(rows.map(r => [r.m.name, r.m.at, r.m.s])));
+  const g = $derived(crew.g), a = $derived(hillOf(g)), rows = $derived(podium(g?.members ?? [])), key = $derived(JSON.stringify(rows.map(r => [r.m.name, r.m.at, r.m.s])));
   let turn = 0;
   $effect(() => { if (open && !fonts) void exo().then(() => (fonts = true)); });
   $effect(() => { key; if (!cv || !fonts || !g || !a || !rows.length) return; const el = cv, me = ++turn; file = null; drawPodium(el, { hill: a.name, group: g.name, at: rows[0].m.at!, rows, photo }); el.toBlob(b => { if (b && me === turn) file = new File([b], `podio-${a.id}.jpg`, { type: "image/jpeg" }); }, "image/jpeg", .92); });
