@@ -76,10 +76,10 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
   boton.onclick = () => {
     if (boton.textContent === "Detener") { S.cancel(); return fin(); }
     const orden = ["es-co", "es-us", "es-419", "es-mx"], peso = v => { const i = orden.indexOf(v.lang.toLowerCase().replace("_", "-")); return (i < 0 ? 9 : i) + (v.localService ? 0 : 20); };
-    const voz = (S?.getVoices() ?? []).filter(v => /^es\b/i.test(v.lang)).sort((a, b) => peso(a) - peso(b))[0];
-    if (!voz) { nota.textContent = "Este navegador no tiene voz en español. En la aplicación sonaría un tono con el aviso en pantalla."; return; }
+    const voz = (S?.getVoices() ?? []).filter(v => /^es([-_]|$)/i.test(v.lang)).sort((a, b) => peso(a) - peso(b))[0];
+    if (!S || (!voz && S.getVoices().length)) { nota.textContent = "Este navegador no tiene voz en español. En la aplicación sonaría un tono con el aviso en pantalla."; return; }
     S.cancel(); const mio = ++turno; boton.textContent = "Detener";
-    const decir = i => { if (mio !== turno) return; li.forEach((x, k) => x.classList.toggle("on", k === i)); if (i >= li.length) return fin(); const u = new SpeechSynthesisUtterance(li[i].textContent); u.voice = voz; u.lang = voz.lang; u.onend = () => setTimeout(decir, 350, i + 1); u.onerror = () => { if (mio === turno) fin(); }; S.speak(u); };
+    const decir = i => { if (mio !== turno) return; li.forEach((x, k) => x.classList.toggle("on", k === i)); if (i >= li.length) return fin(); const u = new SpeechSynthesisUtterance(li[i].textContent); if (voz) u.voice = voz; u.lang = voz ? voz.lang.replace("_", "-") : "es-US"; u.onend = () => setTimeout(decir, 350, i + 1); u.onerror = () => { if (mio === turno) fin(); }; S.speak(u); };
     decir(0);
   };
 }
