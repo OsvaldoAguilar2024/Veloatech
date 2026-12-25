@@ -32,19 +32,26 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
   new IntersectionObserver(e => { const v = e[0].isIntersecting; if (v && !visible) { visible = true; antes = performance.now(); requestAnimationFrame(mover); } visible = v; }).observe(ruta.ownerSVGElement);
 }
 
+// La vía avanza solo cuando se ve, para no gastar batería ni datos de más.
+const calma = matchMedia("(prefers-reduced-motion: reduce)").matches, via = document.getElementById("via");
+let aLaVista = false;
+new IntersectionObserver(e => { aLaVista = e[0].isIntersecting; if (calma) return; aLaVista ? via.play().catch(() => {}) : via.pause(); }, { rootMargin: "80px" }).observe(via);
+
 // Muestra de la voz: usa la misma voz del celular que la aplicación.
 {
-  const boton = document.getElementById("oir"), nota = document.getElementById("oirn"), li = [...document.querySelectorAll("#dice li")], S = window.speechSynthesis;
+  const boton = document.getElementById("oir"), nota = document.getElementById("oirn"), li = [...document.querySelectorAll("#dice li")], img = [...document.querySelectorAll("#avisos img")], S = window.speechSynthesis;
   S?.getVoices();
-  let turno = 0;
-  const fin = () => { turno++; li.forEach((x, k) => x.classList.toggle("on", !k)); boton.textContent = "Escuchar un ejemplo"; };
+  let turno = 0, cual = 0, hablando = false;
+  const pon = i => { cual = i; li.forEach((x, k) => x.classList.toggle("on", k === i)); img.forEach((x, k) => x.classList.toggle("on", k === i)); };
+  if (!calma) setInterval(() => { if (aLaVista && !hablando && !document.hidden) pon((cual + 1) % li.length); }, 3600); // En silencio también se ven todos los avisos.
+  const fin = () => { turno++; hablando = false; boton.textContent = "Escuchar un ejemplo"; };
   boton.onclick = () => {
     if (boton.textContent === "Detener") { S.cancel(); return fin(); }
     const orden = ["es-co", "es-us", "es-419", "es-mx"], peso = v => { const i = orden.indexOf(v.lang.toLowerCase().replace("_", "-")); return (i < 0 ? 9 : i) + (v.localService ? 0 : 20); };
     const voz = (S?.getVoices() ?? []).filter(v => /^es([-_]|$)/i.test(v.lang)).sort((a, b) => peso(a) - peso(b))[0];
     if (!S || (!voz && S.getVoices().length)) { nota.textContent = "Este navegador no tiene voz en español. En la aplicación sonaría un tono con el aviso en pantalla."; return; }
-    S.cancel(); const mio = ++turno; boton.textContent = "Detener";
-    const decir = i => { if (mio !== turno) return; li.forEach((x, k) => x.classList.toggle("on", k === i)); if (i >= li.length) return fin(); const u = new SpeechSynthesisUtterance(li[i].textContent); if (voz) u.voice = voz; u.lang = voz ? voz.lang.replace("_", "-") : "es-US"; u.onend = () => setTimeout(decir, 350, i + 1); u.onerror = () => { if (mio === turno) fin(); }; S.speak(u); };
+    S.cancel(); const mio = ++turno; hablando = true; boton.textContent = "Detener";
+    const decir = i => { if (mio !== turno) return; if (i >= li.length) return fin(); pon(i); const u = new SpeechSynthesisUtterance(li[i].textContent); if (voz) u.voice = voz; u.lang = voz ? voz.lang.replace("_", "-") : "es-US"; u.onend = () => setTimeout(decir, 350, i + 1); u.onerror = () => { if (mio === turno) fin(); }; S.speak(u); };
     decir(0);
   };
 }
