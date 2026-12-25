@@ -17,6 +17,7 @@
   <img src="/icon-192.png" width="96" height="96" alt="">
   {#if has}<h1 id="gt" tabindex="-1" autofocus>Ya tienes {APP}</h1><p>Búscala en tu pantalla de inicio y ábrela desde el ícono.</p><img class="ph" src="/icon-192.png" width="60" height="60" alt=""><small>{APP}</small>
   {:else}<h1 id="gt" tabindex="-1" autofocus>Instala {APP} para rodar</h1><p>Queda en tu pantalla de inicio y la abres con un toque, sin buscar el enlace. Es gratis y no pasa por la tienda.</p>
+    {#if ios}<p class="tip"><b>¿Ya la instalaste?</b> Cierra esta página y ábrela desde el ícono. El iPhone no nos deja saber si ya lo tienes.</p>{/if}
     {#if here.inApp}<p class="tip"><b>Estás dentro de otra aplicación.</b> {ios ? "Toca el menú de esta ventana y elige Abrir en Safari. Desde ahí la instalas." : "Desde aquí no se puede instalar. Ábrela en Chrome y sigue los pasos."}</p>{#if !ios}<a class="btn" href={inChrome()}>Abrir en Chrome</a>{/if}
     {:else if app.canInstall}<button class="pri" disabled={busy} onclick={now}>{busy ? "Confirma en tu celular" : `Instalar ${APP}`}</button>
     {:else if here.android && !here.chrome}<a class="btn" href={inChrome()}>Abrir en Chrome para instalar</a>
