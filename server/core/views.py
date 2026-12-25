@@ -554,7 +554,8 @@ def sponsor(request):
     signup = request.GET.get("place") == "signup"
     if not signup and not request.user.is_authenticated:
         raise Bad("Tu sesión terminó. Entra de nuevo.", 401)
-    s = live_sponsors().filter(**({"on_signup": True} if signup else {"on_app": True})).defer("logo").order_by("views").first()
+    cc = request.GET.get("cc", "CO").upper()[:2]  # lo dice el celular y no se guarda; las versiones viejas no lo mandan
+    s = live_sponsors().filter(country__in=["", cc]).filter(**({"on_signup": True} if signup else {"on_app": True})).defer("logo").order_by("views").first()
     if not s:
         return {"sponsor": None}
     if not signup:

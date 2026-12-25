@@ -1,10 +1,10 @@
 <script lang="ts">
   // Registro, inicio, historial y resumen. Nunca mientras se graba.
-  import { call } from "./api";
+  import { call } from "./api"; import { place } from "./country.svelte";
   let { signup = false }: { signup?: boolean } = $props();
   type S = { id: number; name: string; text: string; url: string; logo: string | null };
   let s = $state<S | null>(null), broken = $state(false);
-  $effect(() => { call("GET", signup ? "sponsor?place=signup" : "sponsor").then(d => (s = d.sponsor)).catch(() => {}); });
+  $effect(() => { call("GET", `sponsor?cc=${place.cc}${signup ? "&place=signup" : ""}`).then(d => (s = d.sponsor)).catch(() => {}); });
 </script>
 {#if s}{@const x = s}
   <a class="card" href={x.url} target={x.url.startsWith("tel:") ? undefined : "_blank"} rel="noopener sponsored" onclick={() => { if (!signup) call("POST", `sponsor/${x.id}/click`, {}).catch(() => {}); }}>

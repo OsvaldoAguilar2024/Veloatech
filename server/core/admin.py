@@ -70,7 +70,7 @@ class SponsorForm(forms.ModelForm):
 
     class Meta:
         model = Sponsor
-        fields = ("name", "text", "url", "active", "starts", "ends", "on_signup", "on_app")
+        fields = ("name", "text", "url", "country", "active", "starts", "ends", "on_signup", "on_app")
 
     def clean_logo_file(self):
         f = self.cleaned_data["logo_file"]
@@ -97,9 +97,9 @@ class SponsorForm(forms.ModelForm):
 @admin.register(Sponsor)
 class SponsorAdmin(admin.ModelAdmin):
     form = SponsorForm
-    list_display = ("name", "active", "starts", "ends", "on_signup", "on_app", "views", "clicks")
+    list_display = ("name", "country", "active", "starts", "ends", "on_signup", "on_app", "views", "clicks")
     readonly_fields = ("preview", "views", "clicks")
-    fields = ("name", "text", "url", "logo_file", "preview", "remove_logo", "active", "starts", "ends", "on_signup", "on_app", "views", "clicks")
+    fields = ("name", "text", "url", "country", "logo_file", "preview", "remove_logo", "active", "starts", "ends", "on_signup", "on_app", "views", "clicks")
 
     @admin.display(description="logo actual")
     def preview(self, s):

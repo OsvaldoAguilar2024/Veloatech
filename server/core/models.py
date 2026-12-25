@@ -116,6 +116,7 @@ class Sponsor(models.Model):
     url = models.CharField("enlace", max_length=300, validators=[RegexValidator(r"^(https?://\S+|tel:\+?\d{7,15})$", "Usa una dirección web (https://...) o un teléfono (tel:+57...)")],
                            help_text="Página web, o teléfono así: tel:+573001234567")
     active = models.BooleanField("activo", default=False)
+    country = models.CharField("país", max_length=2, blank=True, default="CO", help_text="Código de dos letras: CO, AR, CU... Vacío = todos los países")
     starts = models.DateField("desde")
     ends = models.DateField("hasta")
     # El logo vive en la base: el disco del contenedor se borra en cada despliegue.

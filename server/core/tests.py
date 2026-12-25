@@ -160,6 +160,7 @@ class Api(TestCase):
         d = timezone.localdate()
         Sponsor.objects.create(name="Taller", text="10%", url="https://x.co", active=True, starts=d, ends=d)
         Sponsor.objects.create(name="Viejo", text="-", url="https://x.co", active=True, starts=d - timedelta(9), ends=d - timedelta(1))
+        self.assertIsNone(self.client.get("/api/sponsor?cc=AR").json()["sponsor"])
         s = self.client.get("/api/sponsor").json()["sponsor"]
         self.assertEqual(s["name"], "Taller")
         self.post(f"sponsor/{s['id']}/click", {})

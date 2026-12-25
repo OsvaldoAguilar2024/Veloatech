@@ -1,10 +1,12 @@
 /** Mensaje de ayuda. El contacto se guarda solo en este celular. */
+import { country, type Country } from "./country.svelte";
 export type Contact = { name: string; phone: string };
 export const contact = (): Contact | null => { try { const c = JSON.parse(localStorage.getItem("sos") ?? "null"); return c?.phone ? c : null; } catch { return null; } };
-export function phone(raw: string): string { // Un celular colombiano de 10 dígitos recibe el 57.
-  let d = raw.replace(/\D/g, "").replace(/^00/, "");
-  if (d.length === 10 && d.startsWith("3")) d = "57" + d;
-  if (d.length < 11 || d.length > 15) throw new Error("Escribe el número con el indicativo del país. En Colombia bastan los 10 dígitos del celular.");
+/** Con + o 00 se respeta el indicativo escrito. Sin él, a un número local se le pone el del país. */
+export function phone(raw: string, c: Pick<Country, "dial" | "len" | "name"> | null = country()): string {
+  const full = /^\s*(\+|00)/.test(raw); let d = raw.replace(/\D/g, "").replace(/^00/, "");
+  if (!full && c) { const local = d.replace(/^0/, ""); if (local.length === c.len) d = c.dial + local; }
+  if (d.length < 10 || d.length > 15 || (!full && !c && d.length < 11)) throw new Error("Escribe el número completo, con el + y el indicativo del país.");
   return d;
 }
 export function saveContact(c: Contact | null) { c ? localStorage.setItem("sos", JSON.stringify(c)) : localStorage.removeItem("sos"); }

@@ -2,7 +2,7 @@
   import { tick, untrack } from "svelte";
   import Logo from "./Logo.svelte"; import Sponsor from "./Sponsor.svelte";
   import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens, announce, back, newRoute } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
-  import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, PODIUM_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
+  import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, PODIUM_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import Sos from "./Sos.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
   import Grid from "./Grid.svelte"; import { autoName } from "./engine";
   const L = $derived(app.live), n = $derived(app.now), own = $derived(screens());
   // La pantalla Subida se suma sola cuando la ruta cargada tiene subidas.
@@ -103,7 +103,7 @@
       {#if to}<p>Se abre WhatsApp con este mensaje para <b>{to.name}</b>. Tú tocas enviar.</p>{:else}<p>Se abre WhatsApp con este mensaje. Eliges a quién y tocas enviar.</p>{/if}
       <p class="msg">{msg}</p>
       <a class="btn wa" href={waLink(msg, to?.phone)} target="_blank" rel="noopener">Abrir WhatsApp</a>
-      <a class="btn" href="tel:123">Llamar al 123 (emergencias en Colombia)</a>
+      <Sos />
       {#if !to}<details><summary>Guardar un contacto de ayuda</summary><Help done={() => (to = contact())} /></details>{/if}
       <p class="note">El mensaje necesita datos móviles. Si no tienes señal de datos, llama.</p>
       <button onclick={() => more?.close()}>Cerrar</button>
