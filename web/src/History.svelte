@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, loadRide, removeRide, renameRide, say, sync } from "./app.svelte"; import { toGpx, type Ride } from "./engine"; import { day, hms, nf } from "./format";
-  import Icon from "./Icon.svelte"; import Field from "./Field.svelte"; import Strava from "./Strava.svelte"; import Sponsor from "./Sponsor.svelte"; import Route from "./Route.svelte"; import Zones from "./Zones.svelte"; import Profile from "./Profile.svelte"; import { addRide, ridePath } from "./paths.svelte";
+  import Icon from "./Icon.svelte"; import Field from "./Field.svelte"; import Share from "./Share.svelte"; import Strava from "./Strava.svelte"; import Sponsor from "./Sponsor.svelte"; import Route from "./Route.svelte"; import Zones from "./Zones.svelte"; import Profile from "./Profile.svelte"; import { addRide, ridePath } from "./paths.svelte";
   let { ask }: { ask: (t: string, yes: () => void) => void } = $props();
   let ride = $state.raw<Ride | null>(null), err = $state(""), editing = $state(false), title = $state(""), busy = $state(false);
   async function rename() { busy = true; try { const t = title.trim(); await renameRide(ride!.client_id, t); ride = { ...ride!, name: t.slice(0, 80) }; editing = false; say("Nombre guardado"); } catch (e) { say((e as Error).message); } busy = false; }
@@ -19,6 +19,7 @@
   {#if err}<p class="err">{err}</p>{:else if !ride}<p>Cargando</p>{:else}{@const s = ride.summary}
     {#if editing}<form class="ren" onsubmit={e => { e.preventDefault(); void rename(); }}><label>Nombre de la salida<input bind:value={title} maxlength="80" required enterkeyhint="done"></label><div class="row"><button type="button" onclick={() => (editing = false)}>Cancelar</button><button class="pri" disabled={busy || !title.trim()}>Guardar</button></div></form>
     {:else}<div class="ttl"><h1>{ride.name}</h1><button aria-label="Cambiar el nombre" onclick={() => { title = ride!.name; editing = true; }}><Icon n="edit" size={20} />Editar</button></div>{/if}<p class="note">{day(ride.started_at)}. {row?.rejected ? `Solo en este celular: ${row.rejected}` : row?.synced ? "Guardada en tu cuenta" : "Guardada en el celular. Subirá cuando haya datos."}</p>
+    <Share {ride} {track} ele={alt?.e ?? null} />
     <Strava download={gpx} enabled={track.length > 1} />
     {#if track.length > 1}<div class="route"><Route {track} /></div>{/if}
     <div class="grid" style="margin-top:6px"><Field label="Distancia" value={nf(ride.distance_m / 1000, 1)} unit="km" /><Field label="Tiempo" value={hms(ride.moving_s)} /><Field label="Promedio" value={nf(ride.moving_s ? ride.distance_m / ride.moving_s * 3.6 : null, 1)} unit="km/h" /><Field label="Ascenso" value={nf(ride.ascent_m)} unit="m" />
