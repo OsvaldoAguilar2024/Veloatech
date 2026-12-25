@@ -102,6 +102,7 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 8 * 1024 * 1024
 # Correo por API HTTPS (Resend). Sin clave: en desarrollo el código sale en la consola.
 RESEND_API_KEY = env("RESEND_API_KEY", "")
 EMAIL_FROM = env("EMAIL_FROM", "")
+APP_URL = env("APP_URL", "https://app.velo.oatech.com.co/")
 ADMIN_EMAILS = [e.lower() for e in csv("ADMIN_EMAILS")]
 
 LOGGING = {"version": 1, "disable_existing_loggers": False,

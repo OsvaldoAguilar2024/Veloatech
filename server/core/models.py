@@ -27,6 +27,8 @@ class User(AbstractUser):
     bike = models.JSONField("componentes de la bici", default=list, blank=True)  # [{name, limit, used, since}]
     icon_since = models.DateTimeField("ícono en el celular desde", null=True, blank=True, editable=False)
     icon_seen = models.DateTimeField("última vez desde el ícono", null=True, blank=True, editable=False)
+    icon_mail_at = models.DateTimeField("último recordatorio del ícono", null=True, blank=True, editable=False)
+    icon_mails = models.PositiveSmallIntegerField("recordatorios del ícono", default=0, editable=False)
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["name"]
     objects = UserManager()

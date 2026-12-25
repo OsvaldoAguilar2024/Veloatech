@@ -6,6 +6,7 @@ urlpatterns = [
     path("healthz", v.healthz),
     path("admin/", admin.site.urls),
     path("panel/", v.panel),
+    path("panel/icono", v.panel_icon),
     path("privacidad/", v.privacy),
     path("api/auth/start", v.auth_start),
     path("api/auth/verify", v.auth_verify),

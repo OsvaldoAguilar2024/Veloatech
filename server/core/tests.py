@@ -6,6 +6,7 @@ from unittest.mock import patch
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from .mail import MailError, icon_mail
 from .models import Consent, Group, LoginCode, Member, Ride, Sponsor, User
 
 
@@ -187,6 +188,32 @@ class Api(TestCase):
         self.assertContains(r, "Sin detectar", count=1)
         for q in ("", "?icon_since__isempty=1"):
             self.assertEqual(self.client.get("/admin/core/user/" + q).status_code, 200)
+
+    def test_icon_reminder(self):
+        a, b = self.rider("a@x.co", "Ana <b>Ruiz"), self.rider("b@x.co", "Beto Paz")
+        User.objects.filter(email="b@x.co").update(icon_since=timezone.now())
+        self.assertEqual(a.post("/panel/icono", {"todos": 1}).status_code, 302)
+        self.assertEqual(User.objects.get(email="a@x.co").icon_mails, 0)  # sin permiso no manda nada
+        boss = self.rider("jefe@x.co", "Jefe")
+        User.objects.filter(email="jefe@x.co").update(is_staff=True, icon_since=timezone.now())
+        self.assertContains(boss.get("/panel/"), "Enviar a 1")
+        sent = []
+        with override_settings(RESEND_API_KEY="k", EMAIL_FROM="v@x.co"), patch("core.mail.post", lambda p, d: sent.append((p, d))):
+            self.assertIn("m=prueba", boss.post("/panel/icono", {"prueba": 1}).url)
+            self.assertEqual((sent[-1][1][0]["to"], User.objects.get(email="a@x.co").icon_mails), (["jefe@x.co"], 0))
+            for m in ("m=1", "m=0"):  # el segundo toque no repite
+                self.assertIn(m, boss.post("/panel/icono", {"todos": 1}).url)
+            self.assertEqual([x["to"] for x in sent[-1][1]], [["a@x.co"]])
+            self.assertNotIn("<b>R", sent[-1][1][0]["html"])
+            for n in (1, 0):  # a la semana sale el segundo, y no hay tercero
+                User.objects.update(icon_mail_at=timezone.now() - timedelta(days=8))
+                self.assertIn(f"m={n}", boss.post("/panel/icono", {"todos": 1}).url)
+        def down(*_):
+            raise MailError()
+        User.objects.filter(email="a@x.co").update(icon_mails=0)
+        with override_settings(RESEND_API_KEY="k"), patch("core.mail.post", down):
+            self.assertIn("m=error", boss.post("/panel/icono", {"todos": 1}).url)
+        self.assertEqual(User.objects.get(email="a@x.co").icon_mails, 0)  # si falla, no queda anotado
 
     def test_max_hr_follows_heart_consent(self):
         self.signup()

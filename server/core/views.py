@@ -14,14 +14,14 @@ from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Q, Sum
 from django.http import HttpResponse, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 import logging
 
-from .mail import MailError, send_code
+from .mail import MailError, icon_mail, send_code, send_icon
 from .models import Consent, Group, LoginCode, Member, Ride, Sponsor, User
 
 log = logging.getLogger(__name__)
@@ -593,8 +593,37 @@ def privacy(request):
     return render(request, "privacy_v1.html" if settings.POLICY_READY else "privacy.html", {"s": settings})
 
 
+def missing_icon():
+    """A quién le falta el ícono y se le puede escribir: máximo dos veces, con una semana entre las dos."""
+    return User.objects.filter(is_active=True, icon_since=None, icon_mails__lt=2).exclude(icon_mail_at__gt=timezone.now() - timedelta(days=6, hours=12))
+
+
+@staff_member_required
+def panel_icon(request):
+    if request.method != "POST":
+        return redirect("/panel/")
+    test = "prueba" in request.POST
+    try:
+        if test:
+            send_icon([(request.user.email, request.user.name)])
+            return redirect("/panel/?m=prueba")
+        with transaction.atomic():  # Se anota junto con el envío: dos toques seguidos no mandan dos correos.
+            people = list(missing_icon().select_for_update())
+            if people:
+                User.objects.filter(pk__in=[u.pk for u in people]).update(icon_mail_at=timezone.now(), icon_mails=F("icon_mails") + 1)
+                send_icon([(u.email, u.name) for u in people])
+        return redirect(f"/panel/?m={len(people)}")
+    except MailError:
+        return redirect("/panel/?m=error")
+
+
 @staff_member_required
 def panel(request):
+    m = request.GET.get("m", "")
+    said = {"": "", "prueba": f"Te mandamos la prueba a {request.user.email}.", "error": "No salieron los correos. Intenta de nuevo en unos minutos.",
+            "0": "No había nadie a quien escribirle.", "1": "Listo: salió 1 correo."}.get(m, f"Listo: salieron {m} correos." if m.isdigit() else "")
+    pend = list(missing_icon())
+    subject, body, _ = icon_mail(pend[0].name if pend else request.user.name)
     now = timezone.now()
     old = User.objects.filter(date_joined__lte=now - timedelta(days=14))
     # Repite: salió en la segunda semana después de registrarse
@@ -602,7 +631,7 @@ def panel(request):
     r = Ride.objects.aggregate(n=Count("id"), ok=Count("id", filter=Q(gap_s__lt=60)), km=Sum("distance_m"))
     pct = lambda a, b: f"{100*a/b:.0f}%" if b else "Sin datos aún"
     people = User.objects.annotate(n=Count("rides")).order_by("-date_joined")
-    return render(request, "panel.html", {"s": settings, "people": people[:200], "rows": [
+    return render(request, "panel.html", {"s": settings, "said": said, "pend": pend, "subject": subject, "body": body, "people": people[:200], "rows": [
         ("Ciclistas registrados", User.objects.count()),
         ("Con el ícono en el celular", User.objects.filter(icon_since__isnull=False).count()),
         ("Activos en los últimos 7 días", User.objects.filter(rides__started_at__gte=now - timedelta(days=7)).distinct().count()),
