@@ -17,7 +17,7 @@
   {#if crew.invite}<div class="card inv">{#if info}<b>{info.by} te invita a rodar en grupo</b><p class="nm">{info.name}</p><p>{info.n === 1 ? "Va 1 ciclista" : `Van ${info.n} ciclistas`}</p>{@render terms()}{#if g}<p class="note">Al unirte sales de «{g.name}».</p>{/if}<div class="row"><button class="pri" disabled={busy} onclick={() => join(crew.invite!)}>Unirme y compartir</button><button onclick={dropInvite}>Ahora no</button></div>
     {:else if bad}<b>No pudimos abrir la invitación</b><p>{bad}</p><button onclick={dropInvite}>Cerrar</button>{:else}<p>Abriendo la invitación</p>{/if}</div>{/if}
 {:else if g}<div class="card">
-    <b class="nm">{g.name}</b><p class="note">Vence el {until}. Código <span class="code">{g.code}</span></p>
+    <b class="nm">{g.name}</b><p class="note">Código <span class="code">{g.code}</span>. Vence el {until}</p>
     <div class="row"><a class="btn wa" href={waLink(text)} target="_blank" rel="noopener">Invitar por WhatsApp</a><button onclick={copy}>Copiar enlace</button></div>
     <ul>{#each g.members as m (m.id)}<li><i style="background:{m.me ? 'var(--btn)' : color(m.id)}" class:dim={m.state !== "on"}>{initials(m.name)}</i><span><b>{m.name}{m.me ? " (tú)" : ""}</b><small>{st(m)}{m.owner ? ". Organiza" : ""}</small></span>{#if g.mine && !m.me}{#if kicking === m.id}<button class="bad" disabled={busy} onclick={() => run(async () => { await kick(m.id); kicking = null; })}>Sí, sacar</button>{:else}<button class="link" aria-label="Sacar a {m.name}" onclick={() => (kicking = m.id)}>Sacar</button>{/if}{/if}</li>{/each}</ul>
     <label class="check"><input type="checkbox" checked={!crew.hide} onchange={e => hideMe(!e.currentTarget.checked)}>Compartir mi ubicación mientras grabo</label>

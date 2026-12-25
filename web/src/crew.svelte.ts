@@ -8,7 +8,7 @@ class Store {
 }
 export const crew = new Store();
 export const HOW = 10e3;
-let busy = false, next = 0, pub = false;
+let busy = false, next = 0, pub = false, rolling = false;
 type R = { group: Crew | null };
 function take(r: R) { const had = crew.g; crew.g = r.group; crew.ok = Date.now(); set("crew", r.group ? "1" : null); if (!r.group) { setHideLocal(false); set("crew-off", null); } return had && !r.group; }
 function setHideLocal(v: boolean) { crew.hide = v; set("crew-hide", v ? "1" : null); }
@@ -29,6 +29,7 @@ export function crewDone() { if (crew.g || get("crew")) { set("crew-off", "done"
 /** Una vez por segundo. Devuelve lo que haya que avisar. */
 export async function crewTick(live: boolean, at: { lat: number; lon: number; t: number } | null, home: boolean): Promise<string | null> {
   const now = Date.now();
+  if (live !== rolling) { rolling = live; next = 0; } // Al arrancar, el grupo me ve de una vez.
   if (busy || now < next || document.hidden || !get("crew") || !(live || home || get("crew-off"))) return null;
   if (live && !crew.hide && get("crew-off") === "done") set("crew-off", null); // Empezó otra salida.
   const off = get("crew-off"), fresh = live && !crew.hide && at && now - at.t < 30e3;
@@ -58,3 +59,4 @@ export function readInvite() {
 }
 export function dropInvite() { crew.invite = null; set("crew-join", null); }
 readInvite(); addEventListener("hashchange", readInvite);
+addEventListener("online", () => { next = 0; }); // Lo que quedó pendiente sale apenas vuelva la señal.
