@@ -3,7 +3,7 @@ import { call, ApiError } from "./api";
 import { DEFAULTS, FIELDS, MAX_SCREENS, POWER_SCREEN, withBattery, type Now, type Screen } from "./fields"; import { battery, hasBattery, startBattery } from "./battery";
 import { Sensors, type Key, type Slot } from "./ble";
 import * as db from "./db"; import { memo, rival, tick, tmAt, type Memo, type Rival } from "./coach"; import { speak, voice } from "./voice.svelte"; import type { Part } from "./bike"; import { endBack, goBack, loadPaths, nav, track as trackPath, wipePaths } from "./paths.svelte";
-import { crew, hist, mark, crewDone, crewTick, loadCrew, wipeCrew } from "./crew.svelte"; import { mateGap, splits } from "./crew";
+import { raceFix, raceNews, crew, hist, mark, crewDone, crewTick, loadCrew, wipeCrew } from "./crew.svelte"; import { mateGap, splits } from "./crew";
 import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
 
 export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; max_hr?: number | null; bike?: Part[]; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; map_url?: string; map_credit?: string };
@@ -85,6 +85,9 @@ export function startGps() {
       const dt = prevFix ? (pos.t - prevFix.t) / 1000 : 0;
       v = prevFix && dt > .5 && dt < 6 ? hav(prevFix, pos) / dt : 0;
     }
+    if (app.live?.recording) { // La hora del satélite es igual para todos; la del celular puede estar corrida.
+      const t = Math.abs((p.timestamp ?? 0) - pos.t) < 600e3 ? p.timestamp : pos.t, m = raceFix(pos.lat, pos.lon, t); if (m) announce(m);
+    }
     prevFix = pos; app.here = [pos.lat, pos.lon]; app.hereT = pos.t; put("gps", v > .8 ? v : 0); put("pos", pos);
   }, e => {
     app.gpsError = e.code === 1 ? "Activa el permiso de ubicación para medir velocidad y recorrido" : "Buscando señal GPS";
@@ -150,6 +153,7 @@ async function group() {
   if (app.here && crew.g) mark(app.here[0], app.here[1], app.hereT);
   const m = await crewTick(!!app.live, app.here ? { lat: app.here[0], lon: app.here[1], t: app.hereT } : null, app.view === "ride");
   if (m) say(m);
+  if (app.live) for (const t of raceNews()) announce(t);
   const g = crew.g, me = app.here;
   if (!g || !me || !app.live?.recording || crew.ok === heard) return;
   heard = crew.ok; const key = g.code + app.live.id; if (key !== nearFor) { near = new Map(); nearFor = key; }

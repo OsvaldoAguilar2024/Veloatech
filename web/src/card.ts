@@ -1,5 +1,5 @@
 /** Imagen para compartir una salida. Se dibuja en el celular: ni la foto ni la imagen pasan por el servidor. */
-import { haversine } from "./engine"; import { day, hms, nf } from "./format"; import { SYMBOL, WORD } from "./logo";
+import { haversine } from "./engine"; import { gapShort, type Row } from "./podium"; import { day, hms, nf } from "./format"; import { SYMBOL, WORD } from "./logo";
 type LL = [number, number];
 export const HIDE_M = 300;
 const far = (a: LL, b: LL) => haversine({ lat: a[0], lon: a[1], ele: null, t: 0 }, { lat: b[0], lon: b[1], ele: null, t: 0 });
@@ -56,8 +56,39 @@ export function draw(cv: HTMLCanvasElement, d: Card) {
   const cols: [string, string, string][] = [["Tiempo", hms(d.moving), ""], ["Promedio", nf(d.moving ? d.dist / d.moving * 3.6 : null, 1), "km/h"], ["Ascenso", nf(d.asc), "m"]];
   const xs = [M, M + 330, M + 690];
   cols.forEach(([l, v, u], i) => { c.fillStyle = "#d3e6ff"; c.font = F(500, 34, false); c.fillText(l, xs[i], stats - 62); c.fillStyle = "#fff"; c.font = F(700, 68, false); c.fillText(v, xs[i], stats + 8); const w = c.measureText(v).width; if (u) { c.font = F(600, 32, false); c.fillText(u, xs[i] + w + 10, stats + 8); } });
-  // Marca
-  c.shadowBlur = 0; c.shadowColor = "transparent"; c.save(); c.translate(M, low - 54); const k = 420 / 1666; c.scale(k, k);
+  c.shadowBlur = 0; c.shadowColor = "transparent"; brand(c, M, low);
+}
+
+const face = (w: number, s: number, i = true) => `${i ? "italic " : ""}${w} ${s}px Exo, system-ui, sans-serif`;
+function brand(c: CanvasRenderingContext2D, M: number, low: number) {
+  c.save(); c.translate(M, low - 54); const k = 420 / 1666; c.scale(k, k);
   for (const [x, yy, s, p] of [[0, 14, .63, SYMBOL], [415, 0, 1, WORD]] as const) { c.save(); c.translate(x, yy); c.scale(s, s); for (const [n, col] of [["a", "#fff"], ["b", "#4c9bff"], ["c", "#12e0f8"]] as const) { c.fillStyle = col; c.fill(new Path2D(p[n]), "evenodd"); } c.restore(); }
-  c.restore(); c.font = F(600, 34, false); c.fillStyle = "#fff"; c.textAlign = "right"; c.fillText("velo.oatech.com.co", W - M, low - 10); c.textAlign = "left";
+  c.restore(); c.font = face(600, 34, false); c.fillStyle = "#fff"; c.textAlign = "right"; c.fillText("velo.oatech.com.co", W - M, low - 10); c.textAlign = "left";
+}
+const CUP = "M7 3h10v6.500a5 5 0 0 1-10 0zM7 4.800H3.600c0 3.300 1.300 5.300 4 5.700M17 4.800h3.400c0 3.300-1.300 5.300-4 5.700M12 14v3.500M8 21h8M9.500 21c0-2 1-3.500 2.500-3.500s2.500 1.500 2.500 3.500";
+/** El podio: la copa para el primero y los cinco primeros puestos. Sin mapa ni horas del día. */
+export function drawPodium(cv: HTMLCanvasElement, d: { hill: string; group: string; at: number; rows: Row[]; photo: ImageBitmap | null }) {
+  const H = 1350, M = 72, c = cv.getContext("2d")!; cv.width = W; cv.height = H;
+  if (d.photo) { const s = Math.max(W / d.photo.width, H / d.photo.height), w = d.photo.width * s, h = d.photo.height * s; c.drawImage(d.photo, (W - w) / 2, (H - h) / 2, w, h); const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#04121fd9"); g.addColorStop(.3, "#04121f80"); g.addColorStop(.6, "#04121fb3"); g.addColorStop(1, "#04121ff2"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  else { const g = c.createLinearGradient(0, 0, W * .5, H); g.addColorStop(0, "#0a5ad6"); g.addColorStop(.5, "#083a94"); g.addColorStop(1, "#061a3c"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  const cut = (t: string, w: number) => { let z = t; while (z.length > 2 && c.measureText(z).width > w) z = z.replace(/…$/, "").slice(0, -1) + "…"; return z; };
+  c.fillStyle = "#fff"; c.font = face(800, 88); c.fillText(cut(d.hill, W - 2 * M), M, 146);
+  c.fillStyle = "#d3e6ff"; c.font = face(500, 38, false); c.fillText(cut(`${d.group}, ${day(d.at)}`, W - 2 * M), M, 206);
+  const box = (y: number, h: number, col: string) => { c.fillStyle = col; c.beginPath(); c.roundRect(M, y, W - 2 * M, h, 30); c.fill(); };
+  const sub = (r: Row) => [r.m.s != null ? `Subió en ${hms(r.m.s)}` : "", r.best ? "Mejor tiempo" : ""].filter(Boolean).join(". ");
+  const show = d.rows.slice(0, 5), few = show.length < 4; let y = few ? 290 : 262;
+  show.forEach((r, i) => {
+    const win = r.place === 1, h = win && !i ? 250 : 138; if (few && i) y += 26; box(y, h, win ? "#ffc93c" : "#ffffff24"); c.fillStyle = win ? "#1b1400" : "#fff";
+    if (win && !i) {
+      c.save(); c.translate(M + 34, y + 36); c.scale(7.4, 7.4); c.lineWidth = 1.7; c.lineCap = c.lineJoin = "round"; c.strokeStyle = "#1b1400"; c.stroke(new Path2D(CUP)); c.restore();
+      c.font = face(800, 84); c.fillText(cut(r.m.name, 600), M + 252, y + 122); c.font = face(600, 40, false); c.fillText(cut(sub(r) || "Primero en la cima", 640), M + 252, y + 190);
+    } else {
+      c.font = face(800, 74); c.textAlign = "center"; c.fillText(String(r.place), M + 74, y + 94); c.textAlign = "left";
+      c.font = face(700, 52, false); c.fillText(cut(r.m.name, 440), M + 150, sub(r) ? y + 64 : y + 86); c.font = face(500, 32, false); c.fillStyle = win ? "#4a3700" : "#d3e6ff"; c.fillText(sub(r), M + 150, y + 110);
+      c.fillStyle = win ? "#1b1400" : "#12e0f8"; c.font = face(800, 66); c.textAlign = "right"; c.fillText(win ? "1.º" : `+${gapShort(r.gap)}`, W - M - 34, y + 92); c.textAlign = "left";
+    }
+    y += h + 18;
+  });
+  if (d.rows.length > 5) { c.font = face(500, 34, false); c.fillStyle = "#d3e6ff"; c.fillText(`y ${d.rows.length - 5} más`, M + 8, y + 34); }
+  brand(c, M, H - 64);
 }

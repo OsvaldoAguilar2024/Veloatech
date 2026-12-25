@@ -2,12 +2,12 @@
   import { tick, untrack } from "svelte";
   import Logo from "./Logo.svelte"; import Install from "./Install.svelte"; import Sponsor from "./Sponsor.svelte";
   import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens, announce, back, newRoute } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
-  import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
+  import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, PODIUM_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
   import Grid from "./Grid.svelte"; import { autoName } from "./engine";
   const L = $derived(app.live), n = $derived(app.now), own = $derived(screens());
   // La pantalla Subida se suma sola cuando la ruta cargada tiene subidas.
   const auto = $derived(!!nav.path?.climbs.length && !own.some(s => s.fields.includes("climb"))), has = (f: string) => own.some(s => s.fields.includes(f));
-  const list = $derived([...own, ...(crew.g && !has("crew") && !has("crew_l") ? [CREW_SCREEN] : []), ...(auto ? [climbScreen(!!app.sensors.hr)] : []), ...(nav.path?.tm && !has("rival_g") ? [RIVAL_SCREEN] : []), ...(isBack(nav.path) && !has("trace") ? [BACK_SCREEN] : [])]);
+  const list = $derived([...own, ...(crew.g && !has("crew") && !has("crew_l") ? [CREW_SCREEN] : []), ...(crew.g?.alto && !has("podium") ? [PODIUM_SCREEN] : []), ...(auto ? [climbScreen(!!app.sensors.hr)] : []), ...(nav.path?.tm && !has("rival_g") ? [RIVAL_SCREEN] : []), ...(isBack(nav.path) && !has("trace") ? [BACK_SCREEN] : [])]);
   const ctx = $derived<Ctx>({ L: L!, n, ftp: app.user?.ftp ?? 200, kg: app.user?.weight_kg ?? null, maxHr: app.user?.heart ? app.user?.max_hr : null, r: nav.path ? { path: nav.path, pos: nav.pos, climb: nav.climb >= 0 ? nav.path.climbs[nav.climb] : null, v: nav.v, rival: app.rival } : null });
   const ok = $derived(!app.gpsError && n.acc != null && n.acc <= 35), bars = $derived(!ok ? (n.acc == null ? 0 : 1) : n.acc! <= 6 ? 4 : n.acc! <= 12 ? 3 : 2);
   let route = $state(false), team = $state(false), talk = $state(false), more = $state<HTMLDialogElement>(), help = $state(false), busyBack = $state(false), to = $state(contact()), msg = $state("");
@@ -43,6 +43,8 @@
     else if (was >= 0 && nav.pos && !nav.pos.off) { if (from >= 0 && page === k) go(from); from = -1; announce("Terminaste la subida."); }
     was = c;
   }); });
+  // Al coronar se abre el podio.
+  $effect(() => { if (crew.top && Date.now() - crew.top < 5e3) untrack(() => { const k = list.findIndex(s => s.fields.includes("podium")); if (k >= 0) go(k); }); });
   let end = $state<HTMLDialogElement>(), sure = $state(false), title = $state(""), mem = $state(remembered());
   const close = () => end?.close(), short = $derived(!!L && (L.dist < 500 || L.moving < 120));
   const forget = (s: Slot) => { sensors.forget(s); mem = remembered(); };
@@ -72,7 +74,7 @@
     <div class="rt"><Icon n="pin" /><span>{nav.path ? nav.path.name : "Salida libre"}</span><button class="link" aria-expanded={route} onclick={() => (route = !route)}>{route ? "Ocultar" : nav.path ? "Ver ruta" : "Cargar ruta"}</button></div>
   </div>
   <div hidden={!route}><Paths /></div>
-  <button class="edit crew" class:onn={!!crew.g} aria-expanded={team} onclick={() => (team = !team)}><Icon n="crew" size={28} /><span><b>{crew.g ? crew.g.name : "Rodar en grupo"}</b><small>{crew.g ? (crew.g.members.length === 1 ? "Solo estás tú. Invita a tus compañeros" : `${crew.g.members.length} ciclistas en el grupo`) : "Vean en el mapa dónde va cada quien"}</small></span><Icon n="go" /></button>
+  <button class="edit crew" class:onn={!!crew.g} aria-expanded={team} onclick={() => (team = !team)}><Icon n="crew" size={28} /><span><b>{crew.g ? crew.g.name : "Rodar en grupo"}</b><small>{crew.g ? (crew.g.members.length === 1 ? "Solo estás tú. Invita a tus compañeros" : `${crew.g.members.length} ciclistas en el grupo`) : "Véanse en el mapa y compitan en un alto"}</small></span><Icon n="go" /></button>
   {#if team}<Crew />{/if}
   {@render sensorPanel()}
   <button class="edit" aria-expanded={talk} onclick={() => (talk = !talk)}><Icon n="voice" size={28} /><span><b>Avisos con voz</b><small>{vp.on ? [vp.km ? (vp.km === 1 ? "Cada km" : `Cada ${vp.km} km`) : "", vp.drink ? `agua ${vp.drink} min` : "", vp.eat ? `comida ${vp.eat} min` : ""].filter(Boolean).join(", ") || "Solo subidas y ruta" : "Apagados. Escucha tu ritmo sin mirar"}</small></span><Icon n="go" /></button>

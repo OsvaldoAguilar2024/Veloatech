@@ -53,7 +53,7 @@ class LoginCode(models.Model):
 
 class Consent(models.Model):
     """Historial de autorizaciones: nunca se edita, cada cambio agrega un registro."""
-    KINDS = [("account", "Cuenta y rutas"), ("heart", "Pulso (dato de salud)"), ("ads", "Publicidad por correo"), ("group", "Ubicación en un grupo")]
+    KINDS = [("account", "Cuenta y rutas"), ("heart", "Pulso (dato de salud)"), ("ads", "Publicidad por correo"), ("group", "Ubicación en un grupo"), ("race", "Clasificación en un alto")]
     user = models.ForeignKey(User, models.CASCADE, related_name="consents")
     kind = models.CharField("tipo", max_length=10, choices=KINDS)
     granted = models.BooleanField("autoriza")
@@ -89,6 +89,7 @@ class Group(models.Model):
     code = models.CharField(max_length=8, unique=True)
     name = models.CharField("nombre", max_length=40)
     owner = models.ForeignKey(User, models.CASCADE, related_name="+")
+    alto = models.CharField(max_length=20, blank=True, default="")  # subida que se compite; vacío = no hay
     blocked = models.JSONField(default=list)  # ids de quienes sacó el organizador
     expires_at = models.DateTimeField(db_index=True)
 
@@ -101,6 +102,10 @@ class Member(models.Model):
     lat = models.FloatField(null=True)
     lon = models.FloatField(null=True)
     seen_at = models.DateTimeField(null=True)
+    # Clasificación del alto: solo si la persona quiso competir. Se borra con el grupo.
+    race = models.BooleanField(default=False)
+    top_at = models.BigIntegerField(null=True)  # hora de llegada a la cima, en ms
+    top_s = models.FloatField(null=True)  # segundos de subida; nulo si no pasó por la salida
 
 
 class Sponsor(models.Model):

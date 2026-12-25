@@ -236,7 +236,7 @@ class Api(TestCase):
         g = self.post("group", {"name": "Patios", "accept": True}, c=a).json()["group"]
         code = g["code"]
         info = b.get(f"/api/group/{code.lower()}").json()
-        self.assertEqual(info, {"name": "Patios", "by": "Ana R.", "n": 1, "joined": False})
+        self.assertEqual(info, {"name": "Patios", "by": "Ana R.", "alto": "", "n": 1, "joined": False})
         self.assertEqual(self.post("group/join", {"code": code}, c=b).status_code, 400)
         self.assertEqual(self.post("group/join", {"code": "ZZZZZZZZ", "accept": True}, c=b).status_code, 404)
         self.assertEqual(self.post("group/join", {"code": code, "accept": True}, c=b).status_code, 200)
@@ -286,6 +286,37 @@ class Api(TestCase):
         self.post("group", {"name": "Otro", "accept": True}, c=c)
         c.delete("/api/group")
         self.assertEqual(Group.objects.count(), 0)
+
+    def test_podium(self):
+        a, b, c = self.rider("a@x.co", "Ana Ruiz"), self.rider("b@x.co", "Beto"), self.rider("c@x.co", "Caro")
+        self.assertEqual(self.post("group", {"name": "G", "accept": True, "alto": "otro"}, c=a).status_code, 400)
+        g = self.post("group", {"name": "G", "accept": True, "alto": "arepas", "race": True}, c=a).json()["group"]
+        code, now = g["code"], int(timezone.now().timestamp() * 1000)
+        self.assertEqual((g["alto"], g["members"][0]["race"]), ("arepas", True))
+        self.assertEqual(b.get(f"/api/group/{code}").json()["alto"], "arepas")
+        self.post("group/join", {"code": code, "accept": True}, c=b)  # entra sin competir
+        top = {"code": code, "alto": "arepas", "at": now - 60000, "s": 872.4}
+        def row(cl, d=None):
+            r = (self.post("group/top", d, c=cl) if d else cl.get("/api/group")).json()["group"]
+            return next((x["race"], x["at"], x["s"]) for x in r["members"] if x["me"])
+        self.assertEqual(row(b, top), (False, None, None))
+        self.assertEqual(row(a, {**top, "alto": "patios"}), (True, None, None))
+        self.assertEqual(row(a, {**top, "code": "ZZZZZZZZ"}), (True, None, None))
+        self.assertEqual(row(a, top), (True, now - 60000, 872.4))
+        self.assertEqual(row(a, {**top, "s": 100}), (True, now - 60000, 872.4))  # vale la primera
+        for bad in ({"at": now + 999999}, {"at": None}, {"s": 5}, {"s": "x"}):
+            self.assertEqual(self.post("group/top", {**top, **bad}, c=a).status_code, 400, bad)
+        self.post("group/race", {"on": True}, c=b)
+        self.assertEqual(row(b, {**top, "s": None}), (True, now - 60000, None))  # llegó, pero no pasó por la salida
+        self.post("group/race", {"on": False}, c=b)
+        self.assertEqual(row(b), (False, None, None))
+        self.assertEqual([x.granted for x in Consent.objects.filter(kind="race", user__email="b@x.co").order_by("id")], [True, False])
+        self.assertEqual(self.post("group/alto", {"alto": "patios"}, c=b).status_code, 403)
+        self.post("group/pos", {"off": "done"}, c=a)
+        self.assertEqual(row(a)[1], now - 60000)  # terminar la salida no borra el podio
+        self.post("group/alto", {"alto": "patios"}, c=a)
+        self.assertEqual(row(a), (False, None, None))
+        self.assertIsNone(self.post("group/race", {"on": True}, c=c).json()["group"])
 
     def test_group_full_and_one_at_a_time(self):
         a, b = self.rider("a@x.co", "Ana"), self.rider("b@x.co", "Beto")

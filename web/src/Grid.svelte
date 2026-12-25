@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FIELDS, wideCells, type Ctx } from "./fields"; import Route from "./Route.svelte"; import Trace from "./Trace.svelte"; import CrewList from "./CrewList.svelte"; import Zones from "./Zones.svelte"; import Gauge from "./Gauge.svelte"; import Profile from "./Profile.svelte"; import Battery from "./Battery.svelte"; import Rival from "./Rival.svelte"; import ClimbView from "./ClimbView.svelte"; import { hrTag, hrBands, cadTag, CAD, speedTop, speedTone, type Tone } from "./gauges";
+  import { FIELDS, wideCells, type Ctx } from "./fields"; import Route from "./Route.svelte"; import Trace from "./Trace.svelte"; import CrewList from "./CrewList.svelte"; import Zones from "./Zones.svelte"; import Gauge from "./Gauge.svelte"; import Profile from "./Profile.svelte"; import Podium from "./Podium.svelte"; import Battery from "./Battery.svelte"; import Rival from "./Rival.svelte"; import ClimbView from "./ClimbView.svelte"; import { hrTag, hrBands, cadTag, CAD, speedTop, speedTone, type Tone } from "./gauges";
   let { fields, ctx, track, selected = -1, active = false, onpick, onswap }: { fields: string[]; ctx: Ctx; track: [number, number][]; selected?: number; active?: boolean; onpick?: (i: number) => void; onswap?: (a: number, b: number) => void } = $props();
   const known = $derived(fields.filter(f => FIELDS[f])), wide = $derived(wideCells(known));
   const rows = $derived.by(() => { const r: number[] = []; let half = false; known.forEach((f, i) => { const h = FIELDS[f].h ?? 1; if (wide[i]) { r.push(f === "zones" ? 1.7 : f === "trace" ? 3 : h !== 1 ? h : r.length ? 1 : 1.5); half = false; } else { if (!half) r.push(h); else r[r.length - 1] = Math.max(r[r.length - 1], h); half = !half; } }); return r.map(x => `minmax(0,${x}fr)`).join(" "); });
@@ -22,6 +22,7 @@
       {:else if id === "hr_g"}<div class="fill"><Gauge v={ctx.n.hr} text={v} unit="ppm" label="Frec. cardiaca" lo={ctx.maxHr ? ctx.maxHr / 2 : 40} hi={ctx.maxHr ?? 200} bands={hrBands(ctx.maxHr)} tag={hrTag(ctx.n.hr, ctx.maxHr)} /></div>
       {:else if id === "cad_g"}<div class="fill"><Gauge v={ctx.n.cad} text={v} unit="rpm" label="Cadencia" lo={40} hi={130} bands={CAD} tag={cadTag(ctx.n.cad)} /></div>
       {:else if id === "asc_g"}<div class="asc"><div><small>Ascenso</small><strong>{v}<em>m</em></strong></div><div class="fill">{#if plan}<Profile pts={plan} at={ctx.r!.pos && !ctx.r!.pos.off ? ctx.r!.pos.d : null} done={!ctx.r!.pos || ctx.r!.pos.off} climbs={ctx.r!.path.climbs} total={ctx.r!.path.total} />{:else}<Profile pts={ctx.L.prof ?? []} />{/if}</div></div>
+      {:else if id === "podium"}<div class="fill"><Podium /></div>
       {:else if id === "bat"}<Battery b={ctx.n.bat} left={FIELDS.bat_left.get(ctx)} />
       {:else if id === "rival_g"}<div class="fill"><Rival r={ctx.r} /></div>
       {:else if id === "climb"}<div class="fill"><ClimbView r={ctx.r} /></div>

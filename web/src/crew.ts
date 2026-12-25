@@ -1,7 +1,7 @@
 /** Rodada en grupo: cálculos puros sobre las posiciones de los compañeros. */
 import { haversine } from "./engine"; import { nf } from "./format"; import type { Path } from "./path";
-export type Mate = { id: number; name: string; me: boolean; owner: boolean; state: "wait" | "on" | "hide" | "done"; lat: number | null; lon: number | null; ago: number | null };
-export type Crew = { code: string; name: string; mine: boolean; expires: number; members: Mate[] };
+export type Mate = { id: number; name: string; me: boolean; owner: boolean; state: "wait" | "on" | "hide" | "done"; lat: number | null; lon: number | null; ago: number | null; race?: boolean; at?: number | null; s?: number | null };
+export type Crew = { code: string; name: string; alto?: string; mine: boolean; expires: number; members: Mate[] };
 export type LL = [number, number];
 export type Gap = { m: number; side: "" | "adelante" | "atrás" };
 export const COLORS = ["#c2410c", "#7c3aed", "#15803d", "#be185d", "#92600a", "#0f766e"];

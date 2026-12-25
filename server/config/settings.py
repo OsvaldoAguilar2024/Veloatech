@@ -30,7 +30,7 @@ LEGAL_ENTITY = env("LEGAL_ENTITY", "")
 LEGAL_ADDRESS = env("LEGAL_ADDRESS", "")
 LEGAL_PHONE = env("LEGAL_PHONE", "")
 POLICY_READY = bool(LEGAL_ENTITY and LEGAL_ADDRESS)
-POLICY_VERSION = "1.1 (2026-12)" if POLICY_READY else "2026-12-mapa-borrador"
+POLICY_VERSION = "1.2 (2026-12)" if POLICY_READY else "2026-12-mapa-borrador"
 
 _railway = env("RAILWAY_PUBLIC_DOMAIN")
 ALLOWED_HOSTS = csv("ALLOWED_HOSTS") + ([_railway] if _railway else []) + ["healthcheck.railway.app"]

@@ -72,6 +72,7 @@ export const FIELDS: Record<string, Field> = {
   rival_g: { ...F("Contra ti mismo", "", G, "", () => "", "Tú y tu salida anterior en la misma ruta. Se activa desde Salidas"), wide: true, h: 1.9 },
   crew: { ...F("Mapa del grupo", "", G, "", () => "", "Tú y tus compañeros en el mapa. Necesita un grupo"), wide: true, h: 3 },
   crew_l: { ...F("Lista del grupo", "", G, "", () => "", "A qué distancia va cada quien. Necesita un grupo"), wide: true, h: 1.7 },
+  podium: { ...F("Podio del alto", "", G, "", () => "", "Quién llegó primero a la cima. Necesita un grupo que compita"), wide: true, h: 3 },
   trace: { ...F("Mapa", "", G, "", () => "", "Mapa de calles y recorrido"), wide: true },
   zones: { ...F("Tiempo en zonas", "", G, "power", () => ""), wide: true },
 };
@@ -91,6 +92,8 @@ export const climbScreen = (heart: boolean): Screen => ({ name: "Subida", fields
 export const RIVAL_SCREEN: Screen = { name: "Contra ti", fields: ["rival_g", "speed", "speed_avg", "path_left", "time"] };
 /** Aparece sola mientras estés en un grupo. */
 export const CREW_SCREEN: Screen = { name: "Grupo", fields: ["crew", "crew_l"] };
+/** Aparece sola si el grupo compite en un alto. */
+export const PODIUM_SCREEN: Screen = { name: "Podio", fields: ["podium"] };
 /** Aparece sola al volver al inicio, si ninguna pantalla tiene mapa. */
 export const BACK_SCREEN: Screen = { name: "Regreso", fields: ["trace", "path_left", "dist"] };
 /** Aparece sola cuando se conecta un potenciómetro. */

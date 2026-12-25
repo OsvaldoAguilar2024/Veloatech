@@ -274,7 +274,8 @@ def icon(request):
 def export(request):
     u = request.user
     m = Member.objects.filter(user=u, group__expires_at__gt=timezone.now()).select_related("group").first()
-    return {"grupo": m and {"nombre": m.group.name, "estado": m.state, "lat": m.lat, "lon": m.lon, "hora": m.seen_at},
+    return {"grupo": m and {"nombre": m.group.name, "estado": m.state, "lat": m.lat, "lon": m.lon, "hora": m.seen_at,
+                            "alto": m.group.alto, "compite": m.race, "llegada_ms": m.top_at, "segundos": m.top_s},
             "cuenta": user_json(u), "icono": {"desde": u.icon_since, "ultima_vez": u.icon_seen},
             "autorizaciones": list(u.consents.values("kind", "granted", "policy_version", "created_at")),
             "salidas": [ride_json(r, True) for r in u.rides.all()]}
@@ -379,8 +380,8 @@ def group_json(m):
     if not m:
         return {"group": None}
     g, now = m.group, timezone.now()
-    return {"group": {"code": g.code, "name": g.name, "mine": g.owner_id == m.user_id, "expires": int(g.expires_at.timestamp() * 1000), "members": [
-        {"id": x.pk, "name": short_name(x.user), "me": x.pk == m.pk, "owner": x.user_id == g.owner_id, "state": x.state, "lat": x.lat, "lon": x.lon,
+    return {"group": {"code": g.code, "name": g.name, "alto": g.alto, "mine": g.owner_id == m.user_id, "expires": int(g.expires_at.timestamp() * 1000), "members": [
+        {"id": x.pk, "name": short_name(x.user), "me": x.pk == m.pk, "owner": x.user_id == g.owner_id, "state": x.state, "lat": x.lat, "lon": x.lon, "race": x.race, "at": x.top_at, "s": x.top_s,
          "ago": int((now - x.seen_at).total_seconds()) if x.seen_at else None} for x in g.members.select_related("user").order_by("id")]}}
 
 
@@ -411,6 +412,26 @@ def find_group(u, code):
     return g
 
 
+ALTOS = {"arepas", "patios"}  # el trazado de cada uno está en web/src/altos.ts
+NO_TOP = {"top_at": None, "top_s": None}
+
+
+def alto_id(d):
+    v = d.get("alto") or ""
+    if v and v not in ALTOS:
+        raise Bad("Ese alto no está disponible")
+    return v
+
+
+def set_race(m, on):
+    """Competir es aparte de compartir la ubicación: queda en el historial de autorizaciones y al retirarse se borra el tiempo."""
+    if m.race == on:
+        return
+    m.race = on
+    Consent.objects.create(user_id=m.user_id, kind="race", granted=on, policy_version=settings.POLICY_VERSION)
+    Member.objects.filter(pk=m.pk).update(race=on, **({} if on else NO_TOP))
+
+
 def must_accept(d):
     if d.get("accept") is not True:
         raise Bad("Necesitamos tu autorización para compartir tu ubicación con el grupo")
@@ -427,10 +448,12 @@ def group(request):
     if request.method == "POST":
         name = text(request.data, "name", 40)
         must_accept(request.data)
+        alto = alto_id(request.data)
         with transaction.atomic():
-            g = Group.objects.create(code="".join(secrets.choice(ALPHABET) for _ in range(8)), name=name, owner=u,
+            g = Group.objects.create(alto=alto, code="".join(secrets.choice(ALPHABET) for _ in range(8)), name=name, owner=u,
                                      expires_at=timezone.now() + timedelta(hours=Group.HOURS))
             m = enter_group(u, g)
+            set_race(m, bool(alto) and request.data.get("race") is True)
     return group_json(m)
 
 
@@ -438,7 +461,7 @@ def group(request):
 def group_info(request, code):
     """Lo que ve quien recibe el enlace antes de decidir si se une. Sin nombres de los demás ni posiciones."""
     g = find_group(request.user, code)
-    return {"name": g.name, "by": short_name(g.owner), "n": g.members.count(), "joined": g.members.filter(user=request.user).exists()}
+    return {"name": g.name, "by": short_name(g.owner), "alto": g.alto, "n": g.members.count(), "joined": g.members.filter(user=request.user).exists()}
 
 
 @api("POST")
@@ -452,6 +475,7 @@ def group_join(request):
             if g.members.count() >= Group.MAX:
                 raise Bad(f"El grupo ya tiene {Group.MAX} ciclistas")
             m = enter_group(request.user, g)
+            set_race(m, bool(g.alto) and request.data.get("race") is True)
     return group_json(m)
 
 
@@ -466,6 +490,42 @@ def group_pos(request):
         new = {"state": off, "lat": None, "lon": None, "seen_at": None} if off else {
             "state": "on", "lat": num(d["lat"], -90, 90), "lon": num(d["lon"], -180, 180), "seen_at": timezone.now()}
         Member.objects.filter(pk=m.pk).update(**new)
+    return group_json(m)
+
+
+@api("POST")
+def group_alto(request):
+    """Quien organiza escoge el alto. Al cambiarlo se borran los tiempos y cada quien vuelve a decidir si compite."""
+    m, alto = my_member(request.user), alto_id(request.data)
+    if not m or m.group.owner_id != request.user.pk:
+        raise Bad("Solo quien organiza puede escoger el alto", 403)
+    if m.group.alto != alto:
+        with transaction.atomic():
+            for x in m.group.members.filter(race=True):
+                set_race(x, False)
+            m.group.alto = alto
+            m.group.save(update_fields=["alto"])
+            m.race = False
+            set_race(m, bool(alto) and request.data.get("race") is True)
+    return group_json(m)
+
+
+@api("POST")
+def group_race(request):
+    m = my_member(request.user)
+    if m and m.group.alto:
+        set_race(m, request.data.get("on") is True)
+    return group_json(m)
+
+
+@api("POST")
+def group_top(request):
+    """Llegada a la cima, medida por el celular de cada quien. Puede llegar tarde si no había señal. Vale la primera."""
+    m, d = my_member(request.user), request.data
+    now = int(timezone.now().timestamp() * 1000)
+    at, secs = num(d.get("at"), now - Group.HOURS * 3600_000, now + 120_000), num(d.get("s"), 60, 6 * 3600, True)
+    if m and m.race and m.group.code == d.get("code") and m.group.alto == d.get("alto"):
+        Member.objects.filter(pk=m.pk, race=True, top_at=None).update(top_at=int(at), top_s=secs)
     return group_json(m)
 
 
