@@ -1,6 +1,6 @@
 /** Estado de la aplicación: sesión, grabación, sensores y sincronización. */
 import { call, ApiError } from "./api";
-import { DEFAULTS, FIELDS, MAX_SCREENS, POWER_SCREEN, type Now, type Screen } from "./fields";
+import { DEFAULTS, FIELDS, MAX_SCREENS, POWER_SCREEN, withBattery, type Now, type Screen } from "./fields"; import { battery, hasBattery, startBattery } from "./battery";
 import { Sensors, type Key, type Slot } from "./ble";
 import * as db from "./db"; import { memo, rival, tick, tmAt, type Memo, type Rival } from "./coach"; import { speak, voice } from "./voice.svelte"; import type { Part } from "./bike"; import { endBack, goBack, loadPaths, nav, track as trackPath, wipePaths } from "./paths.svelte";
 import { crew, hist, mark, crewDone, crewTick, loadCrew, wipeCrew } from "./crew.svelte"; import { mateGap, splits } from "./crew";
@@ -41,7 +41,14 @@ export function setUser(u: User | null) {
 // ---------- Pantallas ----------
 const dirty = () => { try { return localStorage.getItem("screens-dirty") === "1"; } catch { return false; } };
 const setDirty = (v: boolean) => { try { v ? localStorage.setItem("screens-dirty", "1") : localStorage.removeItem("screens-dirty"); } catch { /* */ } };
-export const screens = () => (app.user?.screens?.length ? app.user.screens : DEFAULTS);
+export const START = hasBattery ? DEFAULTS : DEFAULTS.map(s => ({ ...s, fields: s.fields.filter(f => f !== "bat") })); // Donde no se puede leer la batería no queda una casilla vacía.
+export const screens = () => (app.user?.screens?.length ? app.user.screens : START);
+/** Una sola vez por celular: suma la batería a la pantalla OATech de fábrica. Si después la quitan, no vuelve. */
+function addBattery() {
+  if (!hasBattery || !app.user?.screens?.length) return;
+  try { if (localStorage.getItem("bat")) return; localStorage.setItem("bat", "1"); } catch { return; }
+  const s = withBattery($state.snapshot(app.user.screens) as Screen[]); if (s) saveScreens(s);
+}
 /** Al conectar la banda, la FC aparece sola en la primera pantalla si no está en ninguna. */
 export function showHeart() {
   const s = $state.snapshot(screens()) as Screen[];
@@ -111,7 +118,8 @@ setInterval(() => {
   win = power == null ? [] : [...win, power].slice(-30);
   const over = (n: number) => { const w = win.slice(-n); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; }, wheel = get("wheel");
   app.now = { t: Date.now(), speed: wheel ?? get("gps", 4500), wheel: wheel != null, power, p3: over(3), p10: over(10), p30: over(30),
-    cad: get("cadCsc") ?? get("cadPower"), hr: app.user?.heart ? get("hr") : null, acc: get("acc", 8000), ele: pos?.ele ?? null };
+    cad: get("cadCsc") ?? get("cadPower"), hr: app.user?.heart ? get("hr") : null, acc: get("acc", 8000), ele: pos?.ele ?? null, bat: battery(Date.now()) };
+  lowBattery();
   void group();
   const L = app.live;
   if (L) trackPath(pos, app.now.speed);
@@ -126,6 +134,15 @@ setInterval(() => {
   if (++sinceSave >= 5) void persist();
 }, 1000);
 
+/** Avisa una vez al 20 % y otra al 10 %, para alcanzar a guardar la salida. */
+let warned = 1;
+function lowBattery() {
+  const b = app.now.bat; if (!b) return;
+  if (b.charging || b.level > .22) { warned = 1; return; }
+  const k = b.level <= .1 ? .1 : b.level <= .2 ? .2 : 1;
+  if (k >= warned || !app.live?.recording) return;
+  warned = k; announce(`Batería al ${Math.round(b.level * 100)} por ciento. ${k === .1 ? "Guarda tu salida pronto." : "Baja el brillo para que alcance."}`);
+}
 let near = new Map<number, boolean>(), nearFor = "", heard = 0;
 /** Comparte mi posición si estoy grabando y avisa si alguien se separa. */
 async function group() {
@@ -262,6 +279,7 @@ export async function dropHeart() {
 }
 
 export async function boot() {
+  startBattery(); addBattery();
   try {
     const L = await db.loadActive();
     if (L && L.uid === app.user?.id) {

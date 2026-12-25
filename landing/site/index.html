@@ -39,7 +39,8 @@
   <div class="duo mine"><div class="say">
   <h2>La pantalla la mandas tú</h2>
     <p>Pon la cadencia arriba, deja solo la velocidad gigante o llena la pantalla con diez datos. Crea hasta diez pantallas y pásalas con el dedo: una para subir, otra para rodar en plano, otra con el mapa.</p>
-    <p>Hay 47 datos para escoger, y los principales se ven como gráfico o como número. Con un potenciómetro calcula también tu potencia normalizada, tu zona, los vatios por kilo y la carga de la salida.</p>
+    <p>Hay 51 datos para escoger, y los principales se ven como gráfico o como número. Con un potenciómetro calcula también tu potencia normalizada, tu zona, los vatios por kilo y la carga de la salida.</p>
+    <p>También ves la batería del celular y, con el gasto de tu salida, para cuántas horas te alcanza. Te avisa cuando baja al 20 %.</p>
   </div><div class="demo">
       <div class="cel"><img src="foto/celular.webp" width="860" height="1245" alt="" loading="lazy"><img id="datos" src="foto/datos-7.webp" width="502" height="1048" alt="Pantalla real de VelOAtech con 7 datos" loading="lazy"></div>
       <div class="pick"><p id="lbl">¿Cuántos datos quieres ver?</p><div class="nums" id="nums" role="group" aria-labelledby="lbl"></div><p class="fine">Pantallas reales de la aplicación, con datos de ejemplo.</p></div>
@@ -48,15 +49,14 @@
 
 <section class="wrap block mapa">
   <div class="phone"><div class="mapscr" role="img" aria-label="Ejemplo de la pantalla de mapa: calles, el recorrido en cian y la posición del ciclista">
-    <svg viewBox="0 0 250 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="250" height="460" fill="#1d2228"/><path fill="#17372a" d="M74 134 126 126 132 192 80 200ZM192 296 226 290 232 346 198 352Z"/><path d="M-10 236C50 190 90 214 140 180S220 60 262 50" fill="none" stroke="#123a52" stroke-width="11"/><g fill="none" stroke="#3a444d" stroke-width="5"><path d="M-10 60 260 20"/><path d="M-10 128 260 84"/><path d="M-10 200 260 152"/><path d="M-10 330 260 286"/><path d="M-10 396 260 356"/><path d="M36-10 70 470"/><path d="M96-10 128 470"/><path d="M212-10 236 470"/></g><g fill="none" stroke="#6d5a35" stroke-width="8"><path d="M-10 268C60 262 120 240 260 216"/><path d="M152-10C160 120 172 300 188 470"/></g>
-    <path id="ruta" d="M62 296 57 212 53 160 104 151 99 74 157 65 162 140 219 131" fill="none" stroke="#12e0f8" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><circle id="yo" cx="219" cy="131" r="8" fill="#12e0f8" stroke="#fff" stroke-width="3"/></svg>
-    <div class="cell"><small>Distancia km</small><span><b style="--n:4.5">18,42</b></span></div><div class="cell"><small>Altitud m</small><span><b style="--n:4.5">2.641</b></span></div>
+    <svg viewBox="0 0 250 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g id="plano"><image href="foto/mapa-patios.webp" width="1000" height="785"/><path id="ruta" d="M24 186 59 200 67 215 62 250 73 268 97 273 198 284 208 284 215 281 221 276 230 266 235 262 242 259 251 259 259 261 300 275 339 288 349 289 359 287 384 271 391 269 401 272 409 279 420 302 426 309 433 314 441 314 452 307 461 302 472 300 484 301 494 304 502 310 508 318 520 342 524 348 532 353 539 354 550 352 564 348 572 348 580 350 615 368 624 374 631 382 635 389 640 404 645 409 653 412 685 417 698 421 707 429 711 438 735 499 740 507 748 513 761 518 812 532 829 539 892 586 901 595 906 610 905 636 900 646 892 654 845 683 838 694 843 708 853 713 907 701 935 706 957 721 968 738" fill="none" stroke="#12e0f8" stroke-width="5.500" stroke-linejoin="round" stroke-linecap="round"/><circle id="yo" r="8" fill="#12e0f8" stroke="#fff" stroke-width="3"/></g></svg><small class="osm">© OpenStreetMap</small>
+    <div class="cell"><small>Distancia km</small><span><b id="mkm" style="--n:4.5">4,20</b></span></div><div class="cell"><small>Altitud m</small><span><b id="malt" style="--n:4.5">2.890</b></span></div>
   </div></div>
   <div class="say">
     <h2>Mira por dónde vas</h2>
     <p class="wide">El mapa de calles te sigue mientras ruedas y dibuja tu recorrido. Al terminar, ves la salida completa y puedes acercarte a cada tramo.</p>
     <p class="wide">¿Pocos datos? Apágalo y queda la línea del recorrido. Si pierdes la señal en la montaña, la salida se sigue grabando.</p>
-    <p class="fine">Mapa ilustrativo. En la aplicación, las calles son de OpenStreetMap. Por ahora no da indicaciones de giro.</p>
+    <p class="fine">Mapa real de la subida a Patios, en Bogotá, con datos de ejemplo. Calles: © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Por ahora no da indicaciones de giro.</p>
   </div>
 </section>
 
@@ -112,7 +112,7 @@
 </section>
 
 <section class="wrap block" id="comparte"><div class="duo presume">
-  <div class="fotos"><img src="salida-azul.webp" alt="Imagen de una salida con el recorrido, 42,3 km, el tiempo, el promedio y el ascenso" width="540" height="960" loading="lazy"><img src="salida-foto.webp" alt="La misma salida con una imagen del ciclista de fondo" width="540" height="960" loading="lazy"></div>
+  <figure class="mano"><img src="foto/mano.webp" alt="Un ciclista mira en su celular la imagen de su salida: Vuelta a la Sabana, 42,3 km" width="1200" height="1023" loading="lazy"></figure>
   <div class="say"><h2>Presume tu salida</h2>
     <p class="wide">Un toque la convierte en una imagen lista para tus estados de WhatsApp o para Facebook: kilómetros, tiempo, ascenso y el dibujo de tu recorrido.</p>
     <ul class="pasos"><li>Pon de fondo una foto de tu rodada</li><li>El inicio y el final no se dibujan, para no mostrar dónde vives</li><li>Se arma en tu celular: tu foto no se sube a VelOAtech</li></ul>
@@ -134,7 +134,7 @@
   <h2>Empieza sin sensores</h2>
   <p class="wide">El GPS del celular mide velocidad, distancia y recorrido. Si tienes sensores Bluetooth, los conectas y ganas precisión.</p>
   <dl class="sens">
-    <div><dt>Solo el celular</dt><dd>Tacómetro de velocidad, distancia, tiempo, montaña del ascenso y mapa</dd></div>
+    <div><dt>Solo el celular</dt><dd>Tacómetro de velocidad, distancia, tiempo, montaña del ascenso, mapa y batería</dd></div>
     <div><dt>Con sensor de cadencia o velocidad</dt><dd>Pedaleo por minuto y velocidad medida en la rueda</dd></div>
     <div><dt>Con potenciómetro</dt><dd>Vatios, zonas y esfuerzo de toda la salida</dd></div>
     <div><dt>Con banda de frecuencia cardiaca</dt><dd>Tus pulsaciones y tus zonas por colores, solo si autorizas guardarlas</dd></div>
@@ -167,7 +167,7 @@
   <h2>Preguntas frecuentes</h2>
   <div class="faq">
     <details><summary>¿Gasta datos en la ruta?</summary><p>No los necesita para grabar. El mapa de calles sí usa datos y lo puedes apagar. Después de abrirla la primera vez, funciona sin señal y sube la salida cuando vuelves a tener internet.</p></details>
-    <details><summary>¿Tengo que dejar la pantalla encendida?</summary><p>Sí. Los navegadores pueden detener el GPS cuando la pantalla se apaga. La aplicación la mantiene encendida, así que sal con buena batería o lleva una externa en recorridos largos.</p></details>
+    <details><summary>¿Tengo que dejar la pantalla encendida?</summary><p>Sí. Los navegadores pueden detener el GPS cuando la pantalla se apaga. La aplicación la mantiene encendida, así que sal con buena batería o lleva una externa en recorridos largos. En la pantalla ves cuánta te queda (en Chrome de Android).</p></details>
     <details><summary>¿Quién ve mis recorridos?</summary><p>Tus salidas, solo tú, desde tu cuenta. No las publicamos ni se las damos a patrocinadores. Si te unes a un grupo, sus integrantes ven tu nombre y dónde vas mientras grabas; al terminar, esa ubicación se borra. Si enciendes el mapa, su proveedor recibe tu dirección IP y la zona que miras, no tu cuenta. Puedes descargar todos tus datos o borrar la cuenta cuando quieras. <a href="https://app.velo.oatech.com.co/privacidad/">Lee la política de datos</a>.</p></details>
     <details><summary>¿Va a tener publicidad?</summary><p>Sí, de patrocinadores que apoyan el proyecto: en el registro, la pantalla de inicio, el historial y el resumen de la salida. Nunca mientras ruedas. No reciben tus datos ni tus recorridos.</p></details>
     <details><summary>¿Qué significa que sea un piloto?</summary><p>Que es una primera versión y puede tener fallas. No la uses como única referencia en una competencia.</p></details>

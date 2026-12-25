@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, saveScreens, say, screens } from "./app.svelte"; import { newLive } from "./engine"; import { DEFAULTS, FIELDS, GROUPS, MAX_FIELDS, MAX_SCREENS, NEEDS, TWIN, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import Grid from "./Grid.svelte"; import { sample } from "./sample";
+  import { app, saveScreens, say, screens, START } from "./app.svelte"; import { newLive } from "./engine"; import { DEFAULTS, FIELDS, GROUPS, MAX_FIELDS, MAX_SCREENS, NEEDS, TWIN, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import Grid from "./Grid.svelte"; import { sample } from "./sample";
   let { ask }: { ask: (t: string, yes: () => void) => void } = $props();
   let list = $state<Screen[]>($state.snapshot(screens()) as Screen[]), cur = $state(0), sel = $state(-1), adding = $state(false), picker = $state<HTMLDialogElement>();
   const s = $derived(list[cur]);
@@ -7,7 +7,7 @@
   // Valores de ejemplo para ver cómo queda la pantalla.
   const now = Date.now(), L = Object.assign(newLive("", 0, now - 5025e3), { moving: 4512, dist: 32450, asc: 486, kj: 842, maxS: 15.8, maxP: 612, maxH: 176, p: { n: 4512, sum: 842000 }, lapP: { n: 300, sum: 63900 }, c: { n: 10, sum: 860 }, h: { n: 10, sum: 1480 }, np: { win: [], sum4: 205 ** 4, n: 1 },
     zones: [620, 1310, 1180, 840, 410, 152], laps: [{ s: 1830, m: 12000 }, { s: 1790, m: 12000 }], lapT: 3620, lapD: 24000, slope: [0, 1, 2, 3, 4].map(i => ({ d: i * 20, e: i * 1.1 })), prof: Array.from({ length: 80 }, (_, i) => ({ d: i * 411, e: 2560 + 190 / (1 + Math.exp(-(i - 26) / 5)) - 70 * Math.exp(-(((i - 50) / 8) ** 2)) + i * .7 })) });
-  const ctx = $derived<Ctx>({ L, ftp: app.user?.ftp ?? 200, kg: app.user?.weight_kg ?? null, maxHr: app.user?.max_hr ?? 180, r: sel_r(), n: { t: now, speed: 8.9, wheel: false, power: 218, p3: 213, p10: 208, p30: 204, cad: 88, hr: 152, acc: 5, ele: 2764 } });
+  const ctx = $derived<Ctx>({ L, ftp: app.user?.ftp ?? 200, kg: app.user?.weight_kg ?? null, maxHr: app.user?.max_hr ?? 180, r: sel_r(), n: { t: now, speed: 8.9, wheel: false, power: 218, p3: 213, p10: 208, p30: 204, cad: 88, hr: 152, acc: 5, ele: 2764, bat: { level: .78, charging: false, left: 11700 } } });
   const track = Array.from({ length: 60 }, (_, i) => [4.6 + .02 * Math.sin(i / 11), -74 + .0005 * i + .004 * Math.sin(i / 5)] as [number, number]);
   const save = () => { for (const x of list) x.name = x.name.trim() || "Pantalla"; saveScreens($state.snapshot(list) as Screen[]); };
   const swap = (a: number, b: number) => { const f = s.fields; [f[a], f[b]] = [f[b], f[a]]; sel = b; save(); };
@@ -28,7 +28,7 @@
 {:else}<p class="note">Toca un dato para cambiarlo o arrástralo sobre otro para intercambiarlos. Los valores son de ejemplo.</p>{/if}
 <label>Nombre de la pantalla<input bind:value={s.name} maxlength="20" onchange={save}></label>
 <div class="row"><button disabled={cur === 0} onclick={() => moveScreen(-1)}>Mover antes</button><button disabled={cur === list.length - 1} onclick={() => moveScreen(1)}>Mover después</button></div>
-<div class="row" style="margin-top:8px"><button class="bad" disabled={list.length <= 1} onclick={() => ask(`¿Borrar la pantalla ${s.name}?`, () => { const i = cur; cur = Math.max(0, cur - 1); list.splice(i, 1); sel = -1; save(); })}>Borrar pantalla</button><button onclick={() => ask("¿Volver a las pantallas originales? Se pierden las tuyas.", () => { cur = 0; sel = -1; list = structuredClone(DEFAULTS); save(); })}>Restablecer</button></div>
+<div class="row" style="margin-top:8px"><button class="bad" disabled={list.length <= 1} onclick={() => ask(`¿Borrar la pantalla ${s.name}?`, () => { const i = cur; cur = Math.max(0, cur - 1); list.splice(i, 1); sel = -1; save(); })}>Borrar pantalla</button><button onclick={() => ask("¿Volver a las pantallas originales? Se pierden las tuyas.", () => { cur = 0; sel = -1; list = structuredClone(START); save(); })}>Restablecer</button></div>
 <dialog bind:this={picker} class="pick"><div class="top"><h2>{adding ? "Agregar dato" : "Cambiar dato"}</h2><button onclick={() => picker?.close()}>Cerrar</button></div>
   {#each GROUPS as g}<h3>{g}</h3>{#each Object.entries(FIELDS).filter(([, f]) => f.group === g) as [id, f]}{@const used = s.fields.includes(id)}<button class="opt" disabled={used} onclick={() => choose(id)}><b>{f.label}{f.unit ? `, ${f.unit}` : ""}</b><small>{used ? "Ya está en esta pantalla" : [f.hint, NEEDS[f.needs]].filter(Boolean).join(". ")}</small></button>{/each}{/each}
 </dialog>

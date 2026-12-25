@@ -24,12 +24,20 @@ function alti() {
 }
 alti(); slim.addEventListener("change", alti);
 
-// El ciclista avanza por el mapa ilustrado.
-const ruta = document.getElementById("ruta"), yo = document.getElementById("yo"), largo = ruta.getTotalLength();
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  let visible = false, x = largo * .35, antes = 0;
-  const mover = h => { if (!visible) return; x += Math.min(h - antes, 60) * .012; antes = h; if (x > largo + 40) x = largo * .15; const d = Math.min(x, largo), p = ruta.getPointAtLength(d); ruta.style.strokeDasharray = `${d} ${largo}`; yo.setAttribute("cx", p.x); yo.setAttribute("cy", p.y); requestAnimationFrame(mover); };
-  new IntersectionObserver(e => { const v = e[0].isIntersecting; if (v && !visible) { visible = true; antes = performance.now(); requestAnimationFrame(mover); } visible = v; }).observe(ruta.ownerSVGElement);
+// El ciclista avanza por el mapa real de la subida a Patios (OpenStreetMap).
+const ruta = document.getElementById("ruta"), yo = document.getElementById("yo"), plano = document.getElementById("plano"), largo = ruta.getTotalLength();
+{
+  const lim = (v, a, b) => Math.max(a, Math.min(b, v)), DE = 150, A = largo - 60;
+  const pon = d => {
+    const p = ruta.getPointAtLength(d), km = 2.47 + d * .00238; // 2,38 m por píxel
+    plano.setAttribute("transform", `translate(${lim(125 - p.x, -750, 0).toFixed(2)} ${lim(150 - p.y, -485, 0).toFixed(2)})`);
+    plano.style.opacity = lim(Math.min(d - DE, A - d) / 14, 0, 1);
+    ruta.style.strokeDasharray = `${d} ${largo}`; yo.setAttribute("cx", p.x); yo.setAttribute("cy", p.y);
+    document.getElementById("mkm").textContent = nf(km, 2); document.getElementById("malt").textContent = nf(2650 + km * 57);
+  };
+  let visible = false, x = largo * .4, antes = 0; pon(x);
+  const mover = h => { if (!visible) return; x += Math.min(h - antes, 60) * .016; antes = h; if (x > A) x = DE; pon(x); requestAnimationFrame(mover); };
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) new IntersectionObserver(e => { const v = e[0].isIntersecting; if (v && !visible) { visible = true; antes = performance.now(); requestAnimationFrame(mover); } visible = v; }).observe(ruta.ownerSVGElement);
 }
 
 // La vía avanza solo cuando se ve, para no gastar batería ni datos de más.

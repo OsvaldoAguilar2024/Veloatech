@@ -1,11 +1,11 @@
 /** Catálogo de datos que el ciclista puede poner en sus pantallas. */
 import { grade, mean, normalized, zoneOf, type Live } from "./engine";
 import { hms, nf } from "./format";
-import type { Rival } from "./coach";
+import type { Rival } from "./coach"; import type { Bat } from "./battery";
 import { gradeAt, type Climb, type Follow, type Path } from "./path";
 
 export type Screen = { name: string; fields: string[] };
-export type Now = { t: number; speed: number | null; wheel: boolean; power: number | null; p3: number | null; p10: number | null; p30: number | null; cad: number | null; hr: number | null; acc: number | null; ele: number | null };
+export type Now = { t: number; speed: number | null; wheel: boolean; power: number | null; p3: number | null; p10: number | null; p30: number | null; cad: number | null; hr: number | null; acc: number | null; ele: number | null; bat?: Bat | null };
 export type Ctx = { L: Live; n: Now; ftp: number; kg: number | null; maxHr?: number | null; r?: { path: Path; pos: Follow | null; climb: Climb | null; v: number; rival?: Rival | null } | null };
 type Needs = "" | "power" | "cad" | "hr";
 export type Field = { label: string; unit: string; group: string; needs: Needs; get: (c: Ctx) => string; wide?: boolean; h?: number; hint?: string };
@@ -13,7 +13,7 @@ export type Field = { label: string; unit: string; group: string; needs: Needs; 
 const kmh = (v: number | null) => nf(v == null ? null : v * 3.6, 1);
 const per = (a: number, b: number) => (b > 0 ? a / b : null);
 const F = (label: string, unit: string, group: string, needs: Needs, get: Field["get"], hint?: string): Field => ({ label, unit, group, needs, get, hint });
-const V = "Velocidad y distancia", T = "Tiempo", P = "Potencia", C = "Cadencia y frecuencia cardiaca (FC)", A = "Altitud", G = "Gráficos", R = "Ruta y subidas";
+const V = "Velocidad y distancia", T = "Tiempo", P = "Potencia", C = "Cadencia y frecuencia cardiaca (FC)", A = "Altitud", G = "Gráficos", R = "Ruta y subidas", B = "Celular";
 const intensity = (c: Ctx) => { const x = normalized(c.L); return x == null ? null : x / c.ftp; };
 
 const on = (c: Ctx) => !!c.r?.pos && !c.r.pos.off && !!c.r.path.e;
@@ -35,6 +35,8 @@ export const FIELDS: Record<string, Field> = {
   last_lap: F("Última vuelta", "", T, "", c => (c.L.laps.length ? hms(c.L.laps[c.L.laps.length - 1].s) : "--")),
   laps: F("Vuelta n.º", "", T, "", c => String(c.L.laps.length + 1)),
   clock: F("Hora", "", T, "", c => new Date(c.n.t).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: false })),
+  bat: F("Batería", "%", B, "", c => nf(c.n.bat ? c.n.bat.level * 100 : null), "La carga del celular. Se ve en Chrome de Android"),
+  bat_left: F("Batería para", "h", B, "", c => { const s = c.n.bat?.left; if (s == null) return "--"; const m = Math.round(s / 300) * 5; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; }, "Horas que alcanza con el gasto de esta salida. Aparece tras unos 10 minutos"),
   power: F("Potencia", "W", P, "power", c => nf(c.n.power)),
   p3: F("Potencia 3 s", "W", P, "power", c => nf(c.n.p3), "Promedio de 3 segundos"),
   p10: F("Potencia 10 s", "W", P, "power", c => nf(c.n.p10), "Promedio de 10 segundos"),
@@ -73,13 +75,13 @@ export const FIELDS: Record<string, Field> = {
   trace: { ...F("Mapa", "", G, "", () => "", "Mapa de calles y recorrido"), wide: true },
   zones: { ...F("Tiempo en zonas", "", G, "power", () => ""), wide: true },
 };
-export const GROUPS = [G, V, T, P, C, A, R];
+export const GROUPS = [G, V, T, P, C, A, R, B];
 /** El mismo dato como gráfico o como número. */
 export const TWIN: Record<string, string> = { speed: "speed_g", speed_g: "speed", asc: "asc_g", asc_g: "asc", hr: "hr_g", rival: "rival_g", rival_g: "rival", hr_g: "hr", cad: "cad_g", cad_g: "cad" };
 export const NEEDS: Record<Needs, string> = { "": "", power: "Necesita potenciómetro", cad: "Necesita sensor de cadencia o potenciómetro", hr: "Necesita banda de frecuencia cardiaca y tu permiso" };
 export const MAX_FIELDS = 10, MAX_SCREENS = 10;
 export const DEFAULTS: Screen[] = [
-  { name: "OATech", fields: ["speed_g", "dist", "time", "asc_g", "speed_avg", "clock"] }, // Todo sale del GPS: sin sensores no queda ninguna casilla vacía.
+  { name: "OATech", fields: ["speed_g", "dist", "time", "asc_g", "speed_avg", "clock", "bat"] }, // Todo sale del GPS: sin sensores no queda ninguna casilla vacía.
   { name: "Sensores", fields: ["speed_g", "hr_g", "cad_g", "dist", "asc"] },
   { name: "Mapa", fields: ["trace", "dist", "ele"] },
 ];
@@ -94,6 +96,12 @@ export const BACK_SCREEN: Screen = { name: "Regreso", fields: ["trace", "path_le
 /** Aparece sola cuando se conecta un potenciómetro. */
 export const POWER_SCREEN: Screen = { name: "Potencia", fields: ["p3", "p_avg", "np", "zone", "kj", "zones"] };
 
+/** Suma la batería a la pantalla OATech de fábrica, aunque se le haya agregado la FC. No toca las personalizadas. null si no aplica. */
+export function withBattery(s: Screen[]): Screen[] | null {
+  const old = DEFAULTS[0].fields.filter(f => f !== "bat").join();
+  const i = s.findIndex(x => x.name === "OATech" && x.fields.filter(f => f !== "hr").join() === old);
+  return i < 0 ? null : s.map((x, k) => (k === i ? { ...x, fields: [...DEFAULTS[0].fields, ...x.fields.filter(f => f === "hr")] } : x));
+}
 /** ¿Le faltan las pantallas con gráficos? Solo pasa si las personalizó antes de que existieran. */
 export const lacksNew = (s: Screen[]) => s.length > 0 && !s.some(x => x.fields.some(f => f.endsWith("_g")));
 /** Suma OATech y Sensores al comienzo sin borrar nada. null si no caben. */
