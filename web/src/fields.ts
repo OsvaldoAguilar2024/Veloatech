@@ -68,6 +68,8 @@ export const FIELDS: Record<string, Field> = {
   path_left: F("Falta de ruta", "km", R, "", c => km1(c.r?.pos && !c.r.pos.off ? c.r.path.total - c.r.pos.d : null), "Necesita una ruta cargada"),
   rival: F("Vs. tu salida", "", R, "", c => { const x = c.r?.rival; return x ? (x.diff >= 0 ? "+" : "-") + hms(Math.abs(x.diff)) : "--"; }, "Con + vas adelante. Se activa con «Correr contra esta salida»"),
   rival_g: { ...F("Contra ti mismo", "", G, "", () => "", "Tú y tu salida anterior en la misma ruta. Se activa desde Salidas"), wide: true, h: 1.9 },
+  crew: { ...F("Mapa del grupo", "", G, "", () => "", "Tú y tus compañeros en el mapa. Necesita un grupo"), wide: true, h: 3 },
+  crew_l: { ...F("Lista del grupo", "", G, "", () => "", "A qué distancia va cada quien. Necesita un grupo"), wide: true, h: 1.7 },
   trace: { ...F("Mapa", "", G, "", () => "", "Mapa de calles y recorrido"), wide: true },
   zones: { ...F("Tiempo en zonas", "", G, "power", () => ""), wide: true },
 };
@@ -85,6 +87,8 @@ export const DEFAULTS: Screen[] = [
 export const climbScreen = (heart: boolean): Screen => ({ name: "Subida", fields: ["climb", "climb_left", "climb_up", "grade", "speed", "climb_eta", heart ? "hr" : "dist"] });
 /** Aparece sola cuando la ruta es una salida anterior. */
 export const RIVAL_SCREEN: Screen = { name: "Contra ti", fields: ["rival_g", "speed", "speed_avg", "path_left", "time"] };
+/** Aparece sola mientras estés en un grupo. */
+export const CREW_SCREEN: Screen = { name: "Grupo", fields: ["crew", "crew_l"] };
 /** Aparece sola al volver al inicio, si ninguna pantalla tiene mapa. */
 export const BACK_SCREEN: Screen = { name: "Regreso", fields: ["trace", "path_left", "dist"] };
 /** Aparece sola cuando se conecta un potenciómetro. */

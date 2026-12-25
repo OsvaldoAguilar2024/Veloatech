@@ -2,10 +2,11 @@ import json
 import re
 import uuid
 from datetime import timedelta
+from unittest.mock import patch
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from .models import Consent, LoginCode, Ride, Sponsor, User
+from .models import Consent, Group, LoginCode, Member, Ride, Sponsor, User
 
 
 @override_settings(DEBUG=True, SECURE_SSL_REDIRECT=False, RESEND_API_KEY="", ADMIN_EMAILS=["jefe@x.co"])
@@ -221,3 +222,78 @@ class Api(TestCase):
         for bad in ("x", [1], [p] * 13, [{**p, "limit": 0}], [{**p, "name": ""}], [{**p, "since": None}], [{**p, "used": "1"}]):
             self.assertEqual(patch(bad).status_code, 400, bad)
         self.assertEqual(len(User.objects.get().bike), 1)
+
+    def rider(self, email, name):
+        c = self.client_class()
+        c.force_login(User.objects.create_user(email, name=name))
+        return c
+
+    def test_group(self):
+        a, b, x = self.rider("a@x.co", "Ana Ruiz Gómez"), self.rider("b@x.co", "Beto Paz"), self.rider("x@x.co", "Xiomara")
+        self.assertEqual(self.client.get("/api/group").status_code, 401)
+        self.assertEqual(self.post("group", {"name": "Patios"}, c=a).status_code, 400)  # sin aceptar
+        self.assertEqual(Group.objects.count(), 0)
+        g = self.post("group", {"name": "Patios", "accept": True}, c=a).json()["group"]
+        code = g["code"]
+        info = b.get(f"/api/group/{code.lower()}").json()
+        self.assertEqual(info, {"name": "Patios", "by": "Ana R.", "n": 1, "joined": False})
+        self.assertEqual(self.post("group/join", {"code": code}, c=b).status_code, 400)
+        self.assertEqual(self.post("group/join", {"code": "ZZZZZZZZ", "accept": True}, c=b).status_code, 404)
+        self.assertEqual(self.post("group/join", {"code": code, "accept": True}, c=b).status_code, 200)
+        self.assertEqual(self.post("group/join", {"code": code, "accept": True}, c=b).status_code, 200)
+        self.assertEqual(Member.objects.count(), 2)
+        self.assertEqual(Consent.objects.filter(kind="group").count(), 2)
+        # Quien no está en el grupo no ve nada, ni puede publicar
+        self.assertIsNone(self.post("group/pos", {"lat": 4.8, "lon": -74.0}, c=x).json()["group"])
+        self.assertIsNone(x.get("/api/group").json()["group"])
+        self.post("group/pos", {"lat": 4.8, "lon": -74.0}, c=a)
+        self.post("group/pos", {"lat": 4.81, "lon": -74.01}, c=a)
+        r = b.get("/api/group")
+        m = r.json()["group"]["members"][0]
+        self.assertEqual((m["name"], m["lat"], m["state"], m["me"]), ("Ana R.", 4.81, "on", False))
+        self.assertNotIn("x.co", r.content.decode())
+        self.assertNotIn("Ruiz", r.content.decode())
+        for bad in ({}, {"lat": 99, "lon": 0}, {"lat": None, "lon": 0}, {"lat": "4", "lon": 0}, {"off": "x"}):
+            self.assertEqual(self.post("group/pos", bad, c=a).status_code, 400, bad)
+        self.assertTrue(a.get("/api/me/export").json()["grupo"]["lat"])
+        for off in ("hide", "done"):
+            self.post("group/pos", {"lat": 4.8, "lon": -74.0}, c=a)
+            m = self.post("group/pos", {"off": off}, c=a).json()["group"]["members"][0]
+            self.assertEqual((m["state"], m["lat"], m["ago"]), (off, None, None))
+        self.assertEqual(Member.objects.filter(lat__isnull=False).count(), 0)
+
+    def test_group_kick_leave_and_expire(self):
+        a, b, c = self.rider("a@x.co", "Ana"), self.rider("b@x.co", "Beto"), self.rider("c@x.co", "Caro")
+        code = self.post("group", {"name": "G", "accept": True}, c=a).json()["group"]["code"]
+        for z in (b, c):
+            self.post("group/join", {"code": code, "accept": True}, c=z)
+        beto = Member.objects.get(user__email="b@x.co").pk
+        self.assertEqual(self.post("group/kick", {"id": beto}, c=c).status_code, 403)
+        self.assertEqual(len(self.post("group/kick", {"id": beto}, c=a).json()["group"]["members"]), 2)
+        self.assertEqual(self.post("group/join", {"code": code, "accept": True}, c=b).status_code, 404)
+        self.assertEqual(b.get(f"/api/group/{code}").status_code, 404)
+        a.delete("/api/group")  # sigue Caro como organizadora
+        self.assertTrue(c.get("/api/group").json()["group"]["mine"])
+        self.post("group/join", {"code": code, "accept": True}, c=a)
+        a.delete("/api/group?all=1")  # ya no organiza: solo sale
+        self.assertEqual(Group.objects.count(), 1)
+        self.post("group/pos", {"lat": 4.8, "lon": -74.0}, c=c)
+        Member.objects.update(seen_at=timezone.now() - timedelta(hours=3))
+        self.assertIsNone(c.get("/api/group").json()["group"]["members"][0]["lat"])
+        Group.objects.update(expires_at=timezone.now())
+        self.assertIsNone(c.get("/api/group").json()["group"])
+        self.assertEqual((Group.objects.count(), Member.objects.count()), (0, 0))
+        self.post("group", {"name": "Otro", "accept": True}, c=c)
+        c.delete("/api/group")
+        self.assertEqual(Group.objects.count(), 0)
+
+    def test_group_full_and_one_at_a_time(self):
+        a, b = self.rider("a@x.co", "Ana"), self.rider("b@x.co", "Beto")
+        code = self.post("group", {"name": "G", "accept": True}, c=a).json()["group"]["code"]
+        with patch.object(Group, "MAX", 1):
+            self.assertEqual(self.post("group/join", {"code": code, "accept": True}, c=b).status_code, 400)
+        self.post("group", {"name": "H", "accept": True}, c=b)
+        self.post("group/join", {"code": code, "accept": True}, c=b)
+        self.assertEqual((Group.objects.count(), Member.objects.count()), (1, 2))
+        a.delete("/api/me")
+        self.assertTrue(b.get("/api/group").json()["group"]["mine"])

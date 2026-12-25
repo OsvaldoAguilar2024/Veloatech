@@ -22,7 +22,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 import logging
 
 from .mail import MailError, send_code
-from .models import Consent, LoginCode, Ride, Sponsor, User
+from .models import Consent, Group, LoginCode, Member, Ride, Sponsor, User
 
 log = logging.getLogger(__name__)
 CODE_MINUTES, MAX_ATTEMPTS, MAX_POINTS = 10, 5, 60_000
@@ -232,6 +232,9 @@ def me(request):
     if request.method == "DELETE":
         LoginCode.objects.filter(email=u.email).delete()
         pk = u.pk
+        m = my_member(u)
+        if m:
+            leave(m)  # que el grupo no se cierre para los demás
         logout(request)
         User.objects.filter(pk=pk).delete()
         return {"ok": True}
@@ -270,7 +273,9 @@ def icon(request):
 @api("GET")
 def export(request):
     u = request.user
-    return {"cuenta": user_json(u), "icono": {"desde": u.icon_since, "ultima_vez": u.icon_seen},
+    m = Member.objects.filter(user=u, group__expires_at__gt=timezone.now()).select_related("group").first()
+    return {"grupo": m and {"nombre": m.group.name, "estado": m.state, "lat": m.lat, "lon": m.lon, "hora": m.seen_at},
+            "cuenta": user_json(u), "icono": {"desde": u.icon_since, "ultima_vez": u.icon_seen},
             "autorizaciones": list(u.consents.values("kind", "granted", "policy_version", "created_at")),
             "salidas": [ride_json(r, True) for r in u.rides.all()]}
 
@@ -350,6 +355,131 @@ def ride_detail(request, client_id):
         r.save(update_fields=["name"])
         return {"ride": ride_json(r)}
     return {"ride": ride_json(r, True)}
+
+
+# ---------- Rodar en grupo ----------
+ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # sin 0, O, 1, I, L
+STALE = timedelta(hours=2)
+
+
+def short_name(u):
+    """Al grupo solo le llega el nombre y la inicial del apellido."""
+    p = u.name.split() or ["Ciclista"]
+    return (p[0] + (f" {p[1][0].upper()}." if len(p) > 1 else ""))[:24]
+
+
+def my_member(u):
+    now = timezone.now()
+    Group.objects.filter(expires_at__lte=now).delete()
+    Member.objects.filter(seen_at__lt=now - STALE).update(state="wait", lat=None, lon=None, seen_at=None)
+    return Member.objects.select_related("group").filter(user=u).first()
+
+
+def group_json(m):
+    if not m:
+        return {"group": None}
+    g, now = m.group, timezone.now()
+    return {"group": {"code": g.code, "name": g.name, "mine": g.owner_id == m.user_id, "expires": int(g.expires_at.timestamp() * 1000), "members": [
+        {"id": x.pk, "name": short_name(x.user), "me": x.pk == m.pk, "owner": x.user_id == g.owner_id, "state": x.state, "lat": x.lat, "lon": x.lon,
+         "ago": int((now - x.seen_at).total_seconds()) if x.seen_at else None} for x in g.members.select_related("user").order_by("id")]}}
+
+
+def leave(m):
+    """Si se va el organizador, sigue el que lleva más tiempo. Sin nadie, el grupo se borra."""
+    g = m.group
+    m.delete()
+    first = g.members.order_by("id").first()
+    if not first:
+        g.delete()
+    elif g.owner_id == m.user_id:
+        g.owner_id = first.user_id
+        g.save(update_fields=["owner"])
+
+
+def enter_group(u, g):
+    old = Member.objects.select_related("group").filter(user=u).first()
+    if old:
+        leave(old)
+    Consent.objects.create(user=u, kind="group", granted=True, policy_version=settings.POLICY_VERSION)
+    return Member.objects.create(group=g, user=u)
+
+
+def find_group(u, code):
+    g = Group.objects.filter(code=str(code).strip().upper()[:8], expires_at__gt=timezone.now()).first()
+    if not g or u.pk in g.blocked:
+        raise Bad("Ese grupo no existe o ya venció. Pide un enlace nuevo.", 404)
+    return g
+
+
+def must_accept(d):
+    if d.get("accept") is not True:
+        raise Bad("Necesitamos tu autorización para compartir tu ubicación con el grupo")
+
+
+@api("GET", "POST", "DELETE")
+def group(request):
+    u, m = request.user, my_member(request.user)
+    if request.method == "DELETE":
+        if m:
+            with transaction.atomic():
+                m.group.delete() if request.GET.get("all") and m.group.owner_id == u.pk else leave(m)
+        return {"group": None}
+    if request.method == "POST":
+        name = text(request.data, "name", 40)
+        must_accept(request.data)
+        with transaction.atomic():
+            g = Group.objects.create(code="".join(secrets.choice(ALPHABET) for _ in range(8)), name=name, owner=u,
+                                     expires_at=timezone.now() + timedelta(hours=Group.HOURS))
+            m = enter_group(u, g)
+    return group_json(m)
+
+
+@api("GET")
+def group_info(request, code):
+    """Lo que ve quien recibe el enlace antes de decidir si se une. Sin nombres de los demás ni posiciones."""
+    g = find_group(request.user, code)
+    return {"name": g.name, "by": short_name(g.owner), "n": g.members.count(), "joined": g.members.filter(user=request.user).exists()}
+
+
+@api("POST")
+def group_join(request):
+    must_accept(request.data)
+    my_member(request.user)
+    with transaction.atomic():
+        g = Group.objects.select_for_update().get(pk=find_group(request.user, request.data.get("code")).pk)
+        m = g.members.filter(user=request.user).first()
+        if not m:
+            if g.members.count() >= Group.MAX:
+                raise Bad(f"El grupo ya tiene {Group.MAX} ciclistas")
+            m = enter_group(request.user, g)
+    return group_json(m)
+
+
+@api("POST")
+def group_pos(request):
+    """Reemplaza la última posición propia, o la borra con off, y devuelve cómo va el grupo."""
+    m, d = my_member(request.user), request.data
+    if m:
+        off = d.get("off")
+        if off is not None and off not in ("hide", "done"):
+            raise Bad("Datos inválidos")
+        new = {"state": off, "lat": None, "lon": None, "seen_at": None} if off else {
+            "state": "on", "lat": num(d["lat"], -90, 90), "lon": num(d["lon"], -180, 180), "seen_at": timezone.now()}
+        Member.objects.filter(pk=m.pk).update(**new)
+    return group_json(m)
+
+
+@api("POST")
+def group_kick(request):
+    m = my_member(request.user)
+    if not m or m.group.owner_id != request.user.pk:
+        raise Bad("Solo quien organiza puede sacar a alguien", 403)
+    x = m.group.members.filter(pk=int(request.data["id"])).exclude(pk=m.pk).first()
+    if x:
+        m.group.blocked = m.group.blocked + [x.user_id]
+        m.group.save(update_fields=["blocked"])
+        x.delete()
+    return group_json(m)
 
 
 # ---------- Patrocinadores ----------

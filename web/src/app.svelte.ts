@@ -3,6 +3,7 @@ import { call, ApiError } from "./api";
 import { DEFAULTS, FIELDS, MAX_SCREENS, POWER_SCREEN, type Now, type Screen } from "./fields";
 import { Sensors, type Key, type Slot } from "./ble";
 import * as db from "./db"; import { memo, rival, tick, tmAt, type Memo, type Rival } from "./coach"; import { speak, voice } from "./voice.svelte"; import type { Part } from "./bike"; import { endBack, goBack, loadPaths, nav, track as trackPath, wipePaths } from "./paths.svelte";
+import { crew, crewDone, crewTick, loadCrew, wipeCrew } from "./crew.svelte"; import { gap, splits } from "./crew";
 import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
 
 export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; max_hr?: number | null; bike?: Part[]; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; map_url?: string; map_credit?: string };
@@ -111,6 +112,7 @@ setInterval(() => {
   const over = (n: number) => { const w = win.slice(-n); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; }, wheel = get("wheel");
   app.now = { t: Date.now(), speed: wheel ?? get("gps", 4500), wheel: wheel != null, power, p3: over(3), p10: over(10), p30: over(30),
     cad: get("cadCsc") ?? get("cadPower"), hr: app.user?.heart ? get("hr") : null, acc: get("acc", 8000), ele: pos?.ele ?? null };
+  void group();
   const L = app.live;
   if (L) trackPath(pos, app.now.speed);
   const P = nav.path;
@@ -124,6 +126,18 @@ setInterval(() => {
   if (++sinceSave >= 5) void persist();
 }, 1000);
 
+let near = new Map<number, boolean>(), nearFor = "", heard = 0;
+/** Comparte mi posición si estoy grabando y avisa si alguien se separa. */
+async function group() {
+  if (!app.user) return;
+  const m = await crewTick(!!app.live, app.here ? { lat: app.here[0], lon: app.here[1], t: app.hereT } : null, app.view === "ride");
+  if (m) say(m);
+  const g = crew.g, me = app.here;
+  if (!g || !me || !app.live?.recording || crew.ok === heard) return;
+  heard = crew.ok; const key = g.code + app.live.id; if (key !== nearFor) { near = new Map(); nearFor = key; }
+  const d = nav.pos && !nav.pos.off ? nav.pos.d : null;
+  for (const t of splits(near, g.members.filter(x => !x.me && x.lat != null && (x.ago ?? 0) < 120).map(x => ({ mate: x, gap: gap(me, [x.lat!, x.lon!], app.track, nav.path, d) })))) announce(t);
+}
 let mem: Memo | null = null, memFor = "";
 export const newRoute = () => { mem = null; }; // Una ruta nueva reinicia lo ya avisado.
 /** Muestra el aviso y, si la persona lo activó, lo dice. */
@@ -154,7 +168,7 @@ export async function finish(name = "") {
   // Nunca se descarta sola: si no sirve, la persona la borra desde el resumen.
   const ride = toRide($state.snapshot(L) as Live, await db.loadPoints());
   ride.name = name.trim().slice(0, 80) || ride.name;
-  await db.finishActive({ ...ride, uid: L.uid, synced: 0 });
+  await db.finishActive({ ...ride, uid: L.uid, synced: 0 }); crewDone();
   app.live = null; app.track = []; app.view = "history"; app.openRide = ride.client_id;
   await endBack().catch(() => {});
   await refresh(); void sync();
@@ -165,7 +179,7 @@ export async function discard() {
   if (!app.live) return;
   app.live.recording = false; lock?.release?.();
   while (saving) await new Promise(r => setTimeout(r, 30));
-  pending = []; await db.clearActive(); app.live = null; app.track = []; app.view = "ride"; await endBack().catch(() => {}); say("Salida descartada");
+  pending = []; await db.clearActive(); crewDone(); app.live = null; app.track = []; app.view = "ride"; await endBack().catch(() => {}); say("Salida descartada");
 }
 
 // ---------- Sincronización ----------
@@ -183,7 +197,7 @@ export async function sync() {
     const { user } = await call<{ user: User | null }>("GET", "me");
     if (!user) { app.expired = true; return; }
     if (user.id !== app.user.id) return;
-    void reportIcon();
+    void reportIcon(); if (!app.live) void loadCrew();
     let fresh = user;
     try { while (dirty()) { // Si la persona siguió editando mientras subía, se vuelve a subir lo último.
       const mine = JSON.stringify(app.user.screens);
@@ -237,7 +251,7 @@ export async function removeRide(id: string) {
 }
 export async function wipeLocal() {
   if (app.user) for (const r of await db.allRides(app.user.id)) await db.delRide(r.client_id);
-  await wipePaths().catch(() => {});
+  await wipePaths().catch(() => {}); wipeCrew();
   await db.clearActive(); app.live = null; app.rides = []; app.openRide = null; app.view = "ride"; setDirty(false); setUser(null);
 }
 /** Quita el pulso guardado en este celular cuando se retira el permiso. */
