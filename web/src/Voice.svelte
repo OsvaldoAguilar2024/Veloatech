@@ -12,7 +12,7 @@
   {#if p.on}
     {@render pick("Resumen de distancia, promedio y tiempo", "km", KM)}{@render pick("Recordar tomar agua", "drink", D)}{@render pick("Recordar comer algo", "eat", E)}
     {#if app.user?.heart}<label>Avisar si el pulso pasa de (ppm)<input type="number" inputmode="numeric" min="100" max="230" placeholder="Sin aviso" bind:value={hr} onchange={() => setVoice({ hr: hr && hr >= 100 && hr <= 230 ? hr : 0 })}></label>{/if}
-    <p class="note">También avisa las subidas y si te sales de la ruta cargada. Sube el volumen del celular.{heard.ok ? "" : " Este celular no tiene voz en español: sonará un tono y verás el aviso en la pantalla."}</p>
+    <p class="note">También avisa las subidas, si te sales de la ruta cargada y si un compañero de tu grupo se separa. Sube el volumen del celular.{heard.ok ? "" : " Este celular no tiene voz en español: sonará un tono y verás el aviso en la pantalla."}</p>
     <button disabled={testing} onclick={test}>{testing ? "Probando" : "Probar la voz"}</button>{#if trial}<p class="note" role="status">{trial}</p>{/if}{/if}
 </div>
 <style>.card{margin:6px 0}.q{margin:12px 0 6px;font-weight:600}.o{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.o button{padding:6px 2px;font-size:14px}.card>button{width:100%}</style>

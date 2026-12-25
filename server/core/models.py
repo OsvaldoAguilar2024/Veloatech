@@ -53,7 +53,7 @@ class LoginCode(models.Model):
 
 class Consent(models.Model):
     """Historial de autorizaciones: nunca se edita, cada cambio agrega un registro."""
-    KINDS = [("account", "Cuenta y rutas"), ("heart", "Pulso (dato de salud)"), ("ads", "Publicidad por correo")]
+    KINDS = [("account", "Cuenta y rutas"), ("heart", "Pulso (dato de salud)"), ("ads", "Publicidad por correo"), ("group", "Ubicación en un grupo")]
     user = models.ForeignKey(User, models.CASCADE, related_name="consents")
     kind = models.CharField("tipo", max_length=10, choices=KINDS)
     granted = models.BooleanField("autoriza")
@@ -81,6 +81,26 @@ class Ride(models.Model):
         verbose_name, verbose_name_plural = "salida", "salidas"
         ordering = ["-started_at"]
         constraints = [models.UniqueConstraint(fields=["user", "client_id"], name="una_vez_por_salida")]
+
+
+class Group(models.Model):
+    """Rodada en grupo. Vence sola; al borrarse se van también las posiciones."""
+    HOURS, MAX = 24, 30
+    code = models.CharField(max_length=8, unique=True)
+    name = models.CharField("nombre", max_length=40)
+    owner = models.ForeignKey(User, models.CASCADE, related_name="+")
+    blocked = models.JSONField(default=list)  # ids de quienes sacó el organizador
+    expires_at = models.DateTimeField(db_index=True)
+
+
+class Member(models.Model):
+    """Cada ciclista está en un solo grupo. Solo existe su última posición: cada una reemplaza la anterior."""
+    group = models.ForeignKey(Group, models.CASCADE, related_name="members")
+    user = models.OneToOneField(User, models.CASCADE, related_name="member")
+    state = models.CharField(max_length=4, default="wait")  # wait, on, hide, done
+    lat = models.FloatField(null=True)
+    lon = models.FloatField(null=True)
+    seen_at = models.DateTimeField(null=True)
 
 
 class Sponsor(models.Model):

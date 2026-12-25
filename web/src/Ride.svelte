@@ -2,15 +2,15 @@
   import { tick, untrack } from "svelte";
   import Logo from "./Logo.svelte"; import Install from "./Install.svelte"; import Sponsor from "./Sponsor.svelte";
   import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens, announce, back, newRoute } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
-  import { hms, nf } from "./format"; import { BACK_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import { VERSION } from "./version";
+  import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
   import Grid from "./Grid.svelte"; import { autoName } from "./engine";
   const L = $derived(app.live), n = $derived(app.now), own = $derived(screens());
   // La pantalla Subida se suma sola cuando la ruta cargada tiene subidas.
   const auto = $derived(!!nav.path?.climbs.length && !own.some(s => s.fields.includes("climb"))), has = (f: string) => own.some(s => s.fields.includes(f));
-  const list = $derived([...own, ...(auto ? [climbScreen(!!app.sensors.hr)] : []), ...(nav.path?.tm && !has("rival_g") ? [RIVAL_SCREEN] : []), ...(isBack(nav.path) && !has("trace") ? [BACK_SCREEN] : [])]);
+  const list = $derived([...own, ...(crew.g && !has("crew") && !has("crew_l") ? [CREW_SCREEN] : []), ...(auto ? [climbScreen(!!app.sensors.hr)] : []), ...(nav.path?.tm && !has("rival_g") ? [RIVAL_SCREEN] : []), ...(isBack(nav.path) && !has("trace") ? [BACK_SCREEN] : [])]);
   const ctx = $derived<Ctx>({ L: L!, n, ftp: app.user?.ftp ?? 200, kg: app.user?.weight_kg ?? null, maxHr: app.user?.heart ? app.user?.max_hr : null, r: nav.path ? { path: nav.path, pos: nav.pos, climb: nav.climb >= 0 ? nav.path.climbs[nav.climb] : null, v: nav.v, rival: app.rival } : null });
   const ok = $derived(!app.gpsError && n.acc != null && n.acc <= 35), bars = $derived(!ok ? (n.acc == null ? 0 : 1) : n.acc! <= 6 ? 4 : n.acc! <= 12 ? 3 : 2);
-  let route = $state(false), talk = $state(false), more = $state<HTMLDialogElement>(), help = $state(false), busyBack = $state(false), to = $state(contact()), msg = $state("");
+  let route = $state(false), team = $state(false), talk = $state(false), more = $state<HTMLDialogElement>(), help = $state(false), busyBack = $state(false), to = $state(contact()), msg = $state("");
   const worn = $derived(wear(app.user?.bike ?? [], app.rides)[0]), vp = $derived(voice.p);
   $effect(() => { nav.path; newRoute(); });
   const openHelp = () => { msg = helpText(app.here ? { lat: app.here[0], lon: app.here[1], t: app.hereT } : null, n.acc, Date.now()); to = contact(); help = true; };
@@ -62,6 +62,7 @@
 {#if !L}
   <header><div class="brand"><Logo /></div><button class="av" aria-label="Mi cuenta" onclick={() => (app.view = "account")}>{(app.user?.name ?? "").trim().split(/\s+/).slice(0, 2).map(x => x[0]).join("").toUpperCase() || "?"}</button></header>
   {#if app.rides.some(r => !r.synced && !r.rejected)}<button class="pend" onclick={() => (app.view = "history")}>Tienes una salida guardada en el celular, sin subir. Tócala para verla.</button>{/if}
+  <Crew invite />
   {#if !hush && lacksNew(own)}<div class="card news"><b>Hay pantallas nuevas con gráficos</b><p>Tacómetro de velocidad, montaña del ascenso y zonas de FC por colores. Las tuyas no se borran.</p><div class="row"><button class="pri" onclick={addNew}>Agregarlas</button><button onclick={quiet}>Ahora no</button></div></div>{/if}
   <div class="hd"><h1>Listo para rodar</h1><button class="pri" aria-label="Iniciar salida" onclick={toggle}><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l16 9-16 9z" fill="currentColor" /></svg>Iniciar<span>&nbsp;salida</span></button></div>
   <p class="note sub">{ok ? "Todo preparado para tu salida" : "Ya casi: falta la señal del GPS"}</p>
@@ -71,6 +72,8 @@
     <div class="rt"><Icon n="pin" /><span>{nav.path ? nav.path.name : "Salida libre"}</span><button class="link" aria-expanded={route} onclick={() => (route = !route)}>{route ? "Ocultar" : nav.path ? "Ver ruta" : "Cargar ruta"}</button></div>
   </div>
   <div hidden={!route}><Paths /></div>
+  <button class="edit crew" class:onn={!!crew.g} aria-expanded={team} onclick={() => (team = !team)}><Icon n="crew" size={28} /><span><b>{crew.g ? crew.g.name : "Rodar en grupo"}</b><small>{crew.g ? (crew.g.members.length === 1 ? "Solo estás tú. Invita a tus compañeros" : `${crew.g.members.length} ciclistas en el grupo`) : "Vean en el mapa dónde va cada quien"}</small></span><Icon n="go" /></button>
+  {#if team}<Crew />{/if}
   {@render sensorPanel()}
   <button class="edit" aria-expanded={talk} onclick={() => (talk = !talk)}><Icon n="voice" size={28} /><span><b>Avisos con voz</b><small>{vp.on ? [vp.km ? (vp.km === 1 ? "Cada km" : `Cada ${vp.km} km`) : "", vp.drink ? `agua ${vp.drink} min` : "", vp.eat ? `comida ${vp.eat} min` : ""].filter(Boolean).join(", ") || "Solo subidas y ruta" : "Apagados. Escucha tu ritmo sin mirar"}</small></span><Icon n="go" /></button>
   {#if talk}<Voice />{/if}
@@ -82,11 +85,11 @@
   <Sponsor />
   <p class="note v">Versión {VERSION}</p>
 {:else}
-  <div class="status"><span class:on={n.acc != null && n.acc <= 35}>GPS</span>{#each slots as [s, name]}{#if app.sensors[s]}<span class:on={app.sensors[s]?.ok}>{name}</span>{/if}{/each}<span class:on={L.recording}>{!L.recording ? "En pausa" : (n.speed ?? 0) > .8 || (n.power ?? 0) > 0 ? "Grabando" : "Grabando, esperando movimiento"}</span></div>
+  <div class="status"><span class:on={n.acc != null && n.acc <= 35}>GPS</span>{#each slots as [s, name]}{#if app.sensors[s]}<span class:on={app.sensors[s]?.ok}>{name}</span>{/if}{/each}{#if crew.g}<span class:on={!crew.hide && n.t - crew.ok < 45e3}>{crew.hide ? "Grupo oculto" : "Compartiendo"}</span>{/if}<span class:on={L.recording}>{!L.recording ? "En pausa" : (n.speed ?? 0) > .8 || (n.power ?? 0) > 0 ? "Grabando" : "Grabando, esperando movimiento"}</span></div>
   {#if app.dimRisk && L.recording}<p class="dim">Este celular puede apagar la pantalla. Quita el ahorro de batería y sube el tiempo de pantalla.</p>{/if}
   <div class="pages" bind:this={box} onscroll={() => { if (box) page = Math.round(box.scrollLeft / box.clientWidth); }}>
     {#each list as x, i}<section>{#if Math.abs(i - page) <= 1}<Grid fields={x.fields} {ctx} track={app.track} active={i === page} />{/if}</section>{/each}
-    <section class="scroll">{@render sensorPanel()}<Paths /><h2>Avisos</h2><Voice /><h2>Pantallas</h2><button disabled={L.recording} onclick={() => (app.editing = true)}>Editar mis pantallas</button>{#if L.recording}<p class="note">Pausa la salida para editarlas.</p>{/if}</section>
+    <section class="scroll"><h2>Grupo</h2><Crew invite /><Crew />{@render sensorPanel()}<Paths /><h2>Avisos</h2><Voice /><h2>Pantallas</h2><button disabled={L.recording} onclick={() => (app.editing = true)}>Editar mis pantallas</button>{#if L.recording}<p class="note">Pausa la salida para editarlas.</p>{/if}</section>
   </div>
   <div class="pager"><button aria-label="Pantalla anterior" disabled={page === 0} onclick={() => go(page - 1)}>‹</button><span><b>{list[page]?.name ?? "Sensores"}</b> {page + 1}/{list.length + 1}</span><button aria-label="Pantalla siguiente" disabled={page >= list.length} onclick={() => go(page + 1)}>›</button></div>
   <div class="ctl">
@@ -131,7 +134,7 @@
   .rt{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:4px 0}.rt span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rt button{flex:none}
   .ic{display:flex;align-items:center;gap:8px;margin-bottom:0}
   .tip{display:flex;gap:10px;margin:10px 0;padding:12px;border-radius:12px;font-size:15px;border:1px solid light-dark(#b9d3f5,#2c4a68);background:light-dark(#eaf2fd,#16283a)}.tip :global(svg){color:var(--acc)}.care{border-color:light-dark(#f0cf8e,#6a5220);background:light-dark(#fef6e6,#2e2512)}.care :global(svg){color:light-dark(#b86a00,#ffc45c)}
-  .edit{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px;border-radius:12px;margin-top:6px}.edit span{flex:1;min-width:0}.edit b{font-size:17px}.edit small,.start small{display:block;font-weight:400}.edit small{color:var(--mut)}.v{text-align:center}
+  .edit{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px;border-radius:12px;margin-top:6px}.edit span{flex:1;min-width:0}.edit b{font-size:17px}.crew{margin-top:8px}.onn{border-color:var(--acc)}.edit small,.start small{display:block;font-weight:400}.edit small{color:var(--mut)}.v{text-align:center}
   .card p{margin:4px 0}.sensor{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:12px 10px;overflow:hidden;border-radius:12px}.tx{min-width:0;flex:1}.pill{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:5px 10px;border-radius:8px;font-size:14px;background:var(--btn);color:var(--onbtn)}.pill.off{background:none;border:1px solid var(--line);color:var(--ink);padding:4px 9px}.sensor small{display:block;font-weight:400;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.on{border-color:var(--acc)!important}.sensor.on small,.status .on{color:var(--acc)}
   @media (max-width:389px){.sensor{padding:10px 8px;gap:8px}.sensor .ci{width:34px;height:34px}.sensor .ci :global(svg){width:19px}.sensor b{font-size:15px}.pill{padding:5px 8px;font-size:13px}.sensor small{font-size:12.500px}.gp{flex-wrap:wrap}.chip{margin-left:56px}.gp>div{flex-basis:70%}}
   .start{width:100%;min-height:84px;margin-top:12px;border-radius:14px}.start b{display:flex;justify-content:center;align-items:center;gap:10px;font-size:22px}
