@@ -76,10 +76,23 @@ def text(data, key, limit, required=True):
 
 def user_json(u):
     return {"id": u.pk, "email": u.email, "name": u.name, "city": u.city, "ftp": u.ftp, "wheel_mm": u.wheel_mm,
-            "weight_kg": u.weight_kg, "max_hr": u.max_hr, "screens": u.screens,
+            "weight_kg": u.weight_kg, "max_hr": u.max_hr, "bike": u.bike, "screens": u.screens,
             "heart": u.allows("heart"), "ads": u.allows("ads"), "staff": u.is_staff,
             "policy_ok": u.consents.filter(kind="account", granted=True, policy_version=settings.POLICY_VERSION).exists() or not settings.POLICY_READY,
             "map_url": settings.MAP_URL, "map_credit": settings.MAP_CREDIT}
+
+
+def clean_bike(v):
+    """Hasta 12 componentes con su límite y uso en km."""
+    if not isinstance(v, list) or len(v) > 12:
+        raise Bad("Puedes llevar hasta 12 componentes")
+    out = []
+    for p in v:
+        if not isinstance(p, dict):
+            raise Bad("Datos inválidos")
+        out.append({"name": text(p, "name", 30), "limit": num(p.get("limit"), 10, 50000), "used": num(p.get("used"), 0, 100000),
+                    "since": num(p.get("since"), 1.5e12, 4.1e12)})
+    return out
 
 
 def clean_screens(v):
@@ -207,6 +220,8 @@ def me(request):
             u.weight_kg = int(d["weight_kg"]) if d["weight_kg"] else None
         if "max_hr" in d and u.allows("heart"):  # sirve para las zonas de pulso: va con ese permiso
             u.max_hr = int(d["max_hr"]) if d["max_hr"] else None
+        if "bike" in d:
+            u.bike = clean_bike(d["bike"])
         if "screens" in d:
             u.screens = clean_screens(d["screens"])
         try:

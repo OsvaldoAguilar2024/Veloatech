@@ -2,9 +2,9 @@
 import { haversine } from "./engine";
 export type Climb = { a: number; b: number; gain: number }; // metros desde el inicio de la ruta
 /** Puntos a distancia pareja (step metros): el punto i está a i*step del inicio. */
-export type Path = { id: string; uid: number; name: string; step: number; lat: number[]; lon: number[]; e: number[] | null; total: number; up: number; climbs: Climb[] };
+export type Path = { id: string; uid: number; name: string; step: number; lat: number[]; lon: number[]; e: number[] | null; total: number; up: number; climbs: Climb[]; tm?: number[] }; // tm: segundos en movimiento en cada punto, si viene de una salida
 export type Follow = { d: number; off: boolean; back: number }; // back: metros que lleva en sentido contrario
-type Raw = { lat: number; lon: number; ele: number | null };
+type Raw = { lat: number; lon: number; ele: number | null; s?: number };
 
 const P = (r: Raw) => ({ ...r, t: 0 });
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -26,11 +26,12 @@ export function buildPath(id: string, uid: number, name: string, pts: Raw[], smo
   if (pts.length < 2 || total < 200) throw new Error("La ruta es muy corta o no trae recorrido");
   if (total > 1e6) throw new Error("La ruta pasa de 1.000 km");
   const known = pts.map((p, i) => [d[i], p.ele] as const).filter((p): p is readonly [number, number] => p[1] != null), hasEle = known.length > pts.length * .8;
-  const step = Math.max(20, total / 5000), n = Math.floor(total / step) + 1, lat: number[] = [], lon: number[] = [], raw: number[] = [];
+  const step = Math.max(20, total / 5000), n = Math.floor(total / step) + 1, lat: number[] = [], lon: number[] = [], raw: number[] = [], timed = pts.every(p => p.s != null), tm: number[] = [];
   for (let i = 0, j = 0, k = 0; i < n; i++) {
     const x = i * step; while (j < d.length - 2 && d[j + 1] < x) j++;
     const f = d[j + 1] > d[j] ? clamp((x - d[j]) / (d[j + 1] - d[j]), 0, 1) : 0;
     lat.push(pts[j].lat + (pts[j + 1].lat - pts[j].lat) * f); lon.push(pts[j].lon + (pts[j + 1].lon - pts[j].lon) * f);
+    if (timed) tm.push(pts[j].s! + (pts[j + 1].s! - pts[j].s!) * f);
     if (hasEle) { while (k < known.length - 2 && known[k + 1][0] < x) k++; const [a, b] = [known[k], known[k + 1]]; raw.push(a[1] + (b[1] - a[1]) * (b[0] > a[0] ? clamp((x - a[0]) / (b[0] - a[0]), 0, 1) : 0)); }
   }
   let e: number[] | null = null, up = 0;
@@ -39,7 +40,7 @@ export function buildPath(id: string, uid: number, name: string, pts: Raw[], smo
     e = raw.map((_, i) => { const r = Math.min(w, i, n - 1 - i); return (sum[i + r + 1] - sum[i - r]) / (2 * r + 1); });
     let ref = e[0]; for (const v of e) if (Math.abs(v - ref) > 3) { if (v > ref) up += v - ref; ref = v; }
   }
-  return { id, uid, name: name || "Mi ruta", step, lat, lon, e, total, up, climbs: e ? findClimbs(e, step) : [] };
+  return { id, uid, name: name || "Mi ruta", step, lat, lon, e, total, up, climbs: e ? findClimbs(e, step) : [], ...(timed ? { tm } : {}) };
 }
 
 /** Una subida: mínimo 500 m de largo, 3 % en promedio y 25 m de desnivel. Aguanta descansos y bajadas cortas. */

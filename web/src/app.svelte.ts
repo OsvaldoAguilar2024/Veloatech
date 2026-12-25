@@ -2,17 +2,17 @@
 import { call, ApiError } from "./api";
 import { DEFAULTS, FIELDS, MAX_SCREENS, POWER_SCREEN, type Now, type Screen } from "./fields";
 import { Sensors, type Key, type Slot } from "./ble";
-import * as db from "./db"; import { loadPaths, track as trackPath, wipePaths } from "./paths.svelte";
+import * as db from "./db"; import { memo, rival, tick, tmAt, type Memo, type Rival } from "./coach"; import { speak, voice } from "./voice.svelte"; import type { Part } from "./bike"; import { endBack, goBack, loadPaths, nav, track as trackPath, wipePaths } from "./paths.svelte";
 import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
 
-export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; max_hr?: number | null; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; map_url?: string; map_credit?: string };
+export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; max_hr?: number | null; bike?: Part[]; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; map_url?: string; map_credit?: string };
 function mapPref() { try { return localStorage.getItem("map") !== "0"; } catch { return true; } }
 export function setMap(on: boolean) { app.map = on; try { localStorage.setItem("map", on ? "1" : "0"); } catch { /* */ } }
 type Row = Omit<Ride, "points"> & { synced: boolean; rejected?: string };
 const cached = (): User | null => { try { return JSON.parse(localStorage.getItem("user") ?? "null"); } catch { return null; } };
 
 export const app = $state({
-  user: cached() as User | null, expired: false, view: "ride" as "ride" | "history" | "account", openRide: null as string | null, editing: false,
+  user: cached() as User | null, expired: false, view: "ride" as "ride" | "history" | "account", openRide: null as string | null, editing: false, bike: false, rival: null as Rival | null, hereT: 0,
   live: null as Live | null, now: { t: Date.now(), speed: null, wheel: false, power: null, p3: null, p10: null, p30: null, cad: null, hr: null, acc: null, ele: null } as Now,
   sensors: {} as Partial<Record<Slot, { name: string; ok: boolean }>>, gpsError: "", track: [] as [number, number][], here: null as [number, number] | null, map: mapPref(), canInstall: false, dimRisk: false,
   rides: [] as Row[], msg: "", dark: null as boolean | null,
@@ -77,7 +77,7 @@ export function startGps() {
       const dt = prevFix ? (pos.t - prevFix.t) / 1000 : 0;
       v = prevFix && dt > .5 && dt < 6 ? hav(prevFix, pos) / dt : 0;
     }
-    prevFix = pos; app.here = [pos.lat, pos.lon]; put("gps", v > .8 ? v : 0); put("pos", pos);
+    prevFix = pos; app.here = [pos.lat, pos.lon]; app.hereT = pos.t; put("gps", v > .8 ? v : 0); put("pos", pos);
   }, e => {
     app.gpsError = e.code === 1 ? "Activa el permiso de ubicación para medir velocidad y recorrido" : "Buscando señal GPS";
     if (e.code === 1) { navigator.geolocation.clearWatch(watch!); watch = null; }
@@ -113,15 +113,32 @@ setInterval(() => {
     cad: get("cadCsc") ?? get("cadPower"), hr: app.user?.heart ? get("hr") : null, acc: get("acc", 8000), ele: pos?.ele ?? null };
   const L = app.live;
   if (L) trackPath(pos, app.now.speed);
+  const P = nav.path;
+  if (L?.recording && P?.tm && nav.pos && !nav.pos.off && L.ghost?.id !== P.id) L.ghost = { id: P.id, base: L.moving - tmAt(P, nav.pos.d) }; // El reloj arranca al tomar la ruta.
+  app.rival = L && P?.tm && L.ghost?.id === P.id ? rival(P, nav.pos, L.moving, L.ghost.base) : null;
   if (!L?.recording) return;
   const pt = step(L, { speed: app.now.speed, power, cad: app.now.cad, hr: app.now.hr, pos }, Date.now(), app.user?.ftp ?? 200);
   if (pt) { pending.push(pt); if (pos && pt[1] != null) app.track.push([pt[1], pt[2]!]); }
+  if (!mem || memFor !== L.id) { mem = memo(L); memFor = L.id; }
+  for (const t of tick(mem, L, { hr: app.now.hr }, voice.p, nav.path, nav.pos, app.rival)) if (voice.p.on && !voice.mute) announce(t);
   if (++sinceSave >= 5) void persist();
 }, 1000);
 
+let mem: Memo | null = null, memFor = "";
+export const newRoute = () => { mem = null; }; // Una ruta nueva reinicia lo ya avisado.
+/** Muestra el aviso y, si la persona lo activó, lo dice. */
+export function announce(t: string) { say(t); speak(t); }
+/** Traza el regreso por donde vino. */
+export async function back() {
+  if (!app.live) return;
+  await persist();
+  await goBack(await db.loadPoints(), app.live.uid); newRoute(); announce("Te guío al punto de inicio por donde viniste.");
+}
+export async function saveBike(bike: Part[]) { setUser((await call<{ user: User }>("PATCH", "me", { bike })).user); }
+
 export function toggle() {
   if (!app.user) return;
-  if (!app.live) { app.live = newLive(crypto.randomUUID(), app.user.id, Date.now()); app.track = []; }
+  if (!app.live) { app.live = newLive(crypto.randomUUID(), app.user.id, Date.now()); app.track = []; voice.mute = false; speak("Buena rodada."); }
   else { app.live.recording = !app.live.recording; app.live.lastT = null; app.live.fix = null; }
   startGps(); void persist();
   if (app.live.recording) void awake(); else lock?.release?.();
@@ -139,6 +156,7 @@ export async function finish(name = "") {
   ride.name = name.trim().slice(0, 80) || ride.name;
   await db.finishActive({ ...ride, uid: L.uid, synced: 0 });
   app.live = null; app.track = []; app.view = "history"; app.openRide = ride.client_id;
+  await endBack().catch(() => {});
   await refresh(); void sync();
 }
 
@@ -147,7 +165,7 @@ export async function discard() {
   if (!app.live) return;
   app.live.recording = false; lock?.release?.();
   while (saving) await new Promise(r => setTimeout(r, 30));
-  pending = []; await db.clearActive(); app.live = null; app.track = []; app.view = "ride"; say("Salida descartada");
+  pending = []; await db.clearActive(); app.live = null; app.track = []; app.view = "ride"; await endBack().catch(() => {}); say("Salida descartada");
 }
 
 // ---------- Sincronización ----------

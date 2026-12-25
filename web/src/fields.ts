@@ -1,11 +1,12 @@
 /** Catálogo de datos que el ciclista puede poner en sus pantallas. */
 import { grade, mean, normalized, zoneOf, type Live } from "./engine";
 import { hms, nf } from "./format";
+import type { Rival } from "./coach";
 import { gradeAt, type Climb, type Follow, type Path } from "./path";
 
 export type Screen = { name: string; fields: string[] };
 export type Now = { t: number; speed: number | null; wheel: boolean; power: number | null; p3: number | null; p10: number | null; p30: number | null; cad: number | null; hr: number | null; acc: number | null; ele: number | null };
-export type Ctx = { L: Live; n: Now; ftp: number; kg: number | null; maxHr?: number | null; r?: { path: Path; pos: Follow | null; climb: Climb | null; v: number } | null };
+export type Ctx = { L: Live; n: Now; ftp: number; kg: number | null; maxHr?: number | null; r?: { path: Path; pos: Follow | null; climb: Climb | null; v: number; rival?: Rival | null } | null };
 type Needs = "" | "power" | "cad" | "hr";
 export type Field = { label: string; unit: string; group: string; needs: Needs; get: (c: Ctx) => string; wide?: boolean; h?: number; hint?: string };
 
@@ -65,12 +66,14 @@ export const FIELDS: Record<string, Field> = {
   climb_up: F("Falta subir", "m", R, "", c => nf(toRise(c)), "Necesita una ruta cargada"),
   climb_eta: F("Cima en", "", R, "", c => { const t = top(c); return t == null || c.r!.v < .8 ? "--" : hms(t / c.r!.v); }, "Tiempo estimado con tu ritmo reciente. Necesita una ruta cargada"),
   path_left: F("Falta de ruta", "km", R, "", c => km1(c.r?.pos && !c.r.pos.off ? c.r.path.total - c.r.pos.d : null), "Necesita una ruta cargada"),
+  rival: F("Vs. tu salida", "", R, "", c => { const x = c.r?.rival; return x ? (x.diff >= 0 ? "+" : "-") + hms(Math.abs(x.diff)) : "--"; }, "Con + vas adelante. Se activa con «Correr contra esta salida»"),
+  rival_g: { ...F("Contra ti mismo", "", G, "", () => "", "Tú y tu salida anterior en la misma ruta. Se activa desde Salidas"), wide: true, h: 1.9 },
   trace: { ...F("Mapa", "", G, "", () => "", "Mapa de calles y recorrido"), wide: true },
   zones: { ...F("Tiempo en zonas", "", G, "power", () => ""), wide: true },
 };
 export const GROUPS = [G, V, T, P, C, A, R];
 /** El mismo dato como gráfico o como número. */
-export const TWIN: Record<string, string> = { speed: "speed_g", speed_g: "speed", asc: "asc_g", asc_g: "asc", hr: "hr_g", hr_g: "hr", cad: "cad_g", cad_g: "cad" };
+export const TWIN: Record<string, string> = { speed: "speed_g", speed_g: "speed", asc: "asc_g", asc_g: "asc", hr: "hr_g", rival: "rival_g", rival_g: "rival", hr_g: "hr", cad: "cad_g", cad_g: "cad" };
 export const NEEDS: Record<Needs, string> = { "": "", power: "Necesita potenciómetro", cad: "Necesita sensor de cadencia o potenciómetro", hr: "Necesita banda de frecuencia cardiaca y tu permiso" };
 export const MAX_FIELDS = 10, MAX_SCREENS = 10;
 export const DEFAULTS: Screen[] = [
@@ -80,6 +83,10 @@ export const DEFAULTS: Screen[] = [
 ];
 /** Aparece sola al empezar una subida de la ruta cargada. */
 export const climbScreen = (heart: boolean): Screen => ({ name: "Subida", fields: ["climb", "climb_left", "climb_up", "grade", "speed", "climb_eta", heart ? "hr" : "dist"] });
+/** Aparece sola cuando la ruta es una salida anterior. */
+export const RIVAL_SCREEN: Screen = { name: "Contra ti", fields: ["rival_g", "speed", "speed_avg", "path_left", "time"] };
+/** Aparece sola al volver al inicio, si ninguna pantalla tiene mapa. */
+export const BACK_SCREEN: Screen = { name: "Regreso", fields: ["trace", "path_left", "dist"] };
 /** Aparece sola cuando se conecta un potenciómetro. */
 export const POWER_SCREEN: Screen = { name: "Potencia", fields: ["p3", "p_avg", "np", "zone", "kj", "zones"] };
 

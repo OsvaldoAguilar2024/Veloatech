@@ -1,15 +1,25 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import Logo from "./Logo.svelte"; import Install from "./Install.svelte"; import Sponsor from "./Sponsor.svelte";
-  import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
-  import { hms, nf } from "./format"; import { climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { nav } from "./paths.svelte"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import { VERSION } from "./version";
+  import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens, announce, back, newRoute } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
+  import { hms, nf } from "./format"; import { BACK_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import { VERSION } from "./version";
   import Grid from "./Grid.svelte"; import { autoName } from "./engine";
   const L = $derived(app.live), n = $derived(app.now), own = $derived(screens());
   // La pantalla Subida se suma sola cuando la ruta cargada tiene subidas.
-  const auto = $derived(!!nav.path?.climbs.length && !own.some(s => s.fields.includes("climb"))), list = $derived(auto ? [...own, climbScreen(!!app.sensors.hr)] : own);
-  const ctx = $derived<Ctx>({ L: L!, n, ftp: app.user?.ftp ?? 200, kg: app.user?.weight_kg ?? null, maxHr: app.user?.heart ? app.user?.max_hr : null, r: nav.path ? { path: nav.path, pos: nav.pos, climb: nav.climb >= 0 ? nav.path.climbs[nav.climb] : null, v: nav.v } : null });
+  const auto = $derived(!!nav.path?.climbs.length && !own.some(s => s.fields.includes("climb"))), has = (f: string) => own.some(s => s.fields.includes(f));
+  const list = $derived([...own, ...(auto ? [climbScreen(!!app.sensors.hr)] : []), ...(nav.path?.tm && !has("rival_g") ? [RIVAL_SCREEN] : []), ...(isBack(nav.path) && !has("trace") ? [BACK_SCREEN] : [])]);
+  const ctx = $derived<Ctx>({ L: L!, n, ftp: app.user?.ftp ?? 200, kg: app.user?.weight_kg ?? null, maxHr: app.user?.heart ? app.user?.max_hr : null, r: nav.path ? { path: nav.path, pos: nav.pos, climb: nav.climb >= 0 ? nav.path.climbs[nav.climb] : null, v: nav.v, rival: app.rival } : null });
   const ok = $derived(!app.gpsError && n.acc != null && n.acc <= 35), bars = $derived(!ok ? (n.acc == null ? 0 : 1) : n.acc! <= 6 ? 4 : n.acc! <= 12 ? 3 : 2);
-  let route = $state(false);
+  let route = $state(false), talk = $state(false), more = $state<HTMLDialogElement>(), help = $state(false), busyBack = $state(false), to = $state(contact()), msg = $state("");
+  const worn = $derived(wear(app.user?.bike ?? [], app.rides)[0]), vp = $derived(voice.p);
+  $effect(() => { nav.path; newRoute(); });
+  const openHelp = () => { msg = helpText(app.here ? { lat: app.here[0], lon: app.here[1], t: app.hereT } : null, n.acc, Date.now()); to = contact(); help = true; };
+  async function home() {
+    busyBack = true;
+    try { await back(); more?.close(); await tick(); const k = list.findIndex(s => s.fields.includes("trace")); if (k >= 0) go(k); }
+    catch (e) { say((e as Error).message.startsWith("La ruta es muy corta") ? "Todavía estás muy cerca del inicio" : (e as Error).message); }
+    busyBack = false;
+  }
   const seen = () => { try { return localStorage.getItem("news-graphs") === "1"; } catch { return false; } };
   let hush = $state(seen());
   const quiet = () => { hush = true; try { localStorage.setItem("news-graphs", "1"); } catch { /* */ } };
@@ -29,8 +39,8 @@
   $effect(() => { const c = nav.climb, on = !!L?.recording; untrack(() => {
     if (!on || !box || c === was) return;
     const k = list.findIndex(s => s.fields.includes("climb"));
-    if (c >= 0) { if (k >= 0 && page !== k) { from = page; go(k); } say(`Empieza la subida ${c + 1} de ${nav.path!.climbs.length}`); }
-    else if (was >= 0 && nav.pos && !nav.pos.off) { if (from >= 0 && page === k) go(from); from = -1; say("Terminaste la subida"); }
+    if (c >= 0) { if (k >= 0 && page !== k) { from = page; go(k); } const x = nav.path!.climbs[c], t = `Empieza la subida ${c + 1} de ${nav.path!.climbs.length}: ${nf((x.b - x.a) / 1000, 1)} kilómetros al ${nf(100 * x.gain / (x.b - x.a))} por ciento.`; announce(t); }
+    else if (was >= 0 && nav.pos && !nav.pos.off) { if (from >= 0 && page === k) go(from); from = -1; announce("Terminaste la subida."); }
     was = c;
   }); });
   let end = $state<HTMLDialogElement>(), sure = $state(false), title = $state(""), mem = $state(remembered());
@@ -62,6 +72,9 @@
   </div>
   <div hidden={!route}><Paths /></div>
   {@render sensorPanel()}
+  <button class="edit" aria-expanded={talk} onclick={() => (talk = !talk)}><Icon n="voice" size={28} /><span><b>Avisos con voz</b><small>{vp.on ? [vp.km ? (vp.km === 1 ? "Cada km" : `Cada ${vp.km} km`) : "", vp.drink ? `agua ${vp.drink} min` : "", vp.eat ? `comida ${vp.eat} min` : ""].filter(Boolean).join(", ") || "Solo subidas y ruta" : "Apagados. Escucha tu ritmo sin mirar"}</small></span><Icon n="go" /></button>
+  {#if talk}<Voice />{/if}
+  <button class="edit" class:wrn={worn && worn.k >= 1} onclick={() => { app.bike = true; scrollTo(0, 0); }}><Icon n="tool" size={28} /><span><b>Mi bici</b><small>{!worn ? "Lleva el desgaste de cadena, llantas y frenos" : worn.k >= 1 ? `Ya toca: ${worn.name.toLowerCase()}` : `Lo próximo: ${worn.name.toLowerCase()}, faltan ${nf(worn.limit - worn.km)} km`}</small></span><Icon n="go" /></button>
   <button class="edit" onclick={() => (app.editing = true)}><Icon n="screen" size={28} /><span><b>Editar mis pantallas ({own.length})</b><small>Elige los datos que ves en la ruta</small></span><Icon n="go" /></button>
   <button class="pri start" onclick={toggle}><b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l16 9-16 9z" fill="currentColor" /></svg>Iniciar salida</b><small>Empieza a grabar tu recorrido</small></button>
   <p class="tip care"><Icon n="warn" />Mantén la pantalla encendida y la aplicación abierta mientras ruedas. Mira la pantalla solo cuando sea seguro.</p>
@@ -73,13 +86,29 @@
   {#if app.dimRisk && L.recording}<p class="dim">Este celular puede apagar la pantalla. Quita el ahorro de batería y sube el tiempo de pantalla.</p>{/if}
   <div class="pages" bind:this={box} onscroll={() => { if (box) page = Math.round(box.scrollLeft / box.clientWidth); }}>
     {#each list as x, i}<section>{#if Math.abs(i - page) <= 1}<Grid fields={x.fields} {ctx} track={app.track} active={i === page} />{/if}</section>{/each}
-    <section class="scroll">{@render sensorPanel()}<Paths /><h2>Pantallas</h2><button disabled={L.recording} onclick={() => (app.editing = true)}>Editar mis pantallas</button>{#if L.recording}<p class="note">Pausa la salida para editarlas.</p>{/if}</section>
+    <section class="scroll">{@render sensorPanel()}<Paths /><h2>Avisos</h2><Voice /><h2>Pantallas</h2><button disabled={L.recording} onclick={() => (app.editing = true)}>Editar mis pantallas</button>{#if L.recording}<p class="note">Pausa la salida para editarlas.</p>{/if}</section>
   </div>
   <div class="pager"><button aria-label="Pantalla anterior" disabled={page === 0} onclick={() => go(page - 1)}>‹</button><span><b>{list[page]?.name ?? "Sensores"}</b> {page + 1}/{list.length + 1}</span><button aria-label="Pantalla siguiente" disabled={page >= list.length} onclick={() => go(page + 1)}>›</button></div>
   <div class="ctl">
     <button class="pri" onclick={toggle}>{L.recording ? "Pausar" : "Seguir"}</button>
     {#if L.recording}<button onclick={markLap}>Vuelta</button>{:else}<button class="bad" onclick={() => { sure = false; title ||= nav.path && !nav.path.id.startsWith("r-") ? nav.path.name : ""; end?.showModal(); }}>Terminar</button>{/if}
+    <button class="mo" aria-label="Volver al inicio, ayuda y voz" onclick={() => { help = false; more?.showModal(); }}><Icon n="more" size={30} /></button>
   </div>
+  <dialog bind:this={more} class="end">
+    {#if help}<h2>Pedir ayuda</h2>
+      {#if to}<p>Se abre WhatsApp con este mensaje para <b>{to.name}</b>. Tú tocas enviar.</p>{:else}<p>Se abre WhatsApp con este mensaje. Eliges a quién y tocas enviar.</p>{/if}
+      <p class="msg">{msg}</p>
+      <a class="btn wa" href={waLink(msg, to?.phone)} target="_blank" rel="noopener">Abrir WhatsApp</a>
+      <a class="btn" href="tel:123">Llamar al 123 (emergencias en Colombia)</a>
+      {#if !to}<details><summary>Guardar un contacto de ayuda</summary><Help done={() => (to = contact())} /></details>{/if}
+      <p class="note">El mensaje necesita datos móviles. Si no tienes señal de datos, llama.</p>
+      <button onclick={() => more?.close()}>Cerrar</button>
+    {:else}<h2>Opciones</h2>
+      <button class="op bad" onclick={openHelp}><Icon n="sos" size={26} />Pedir ayuda</button>
+      <button class="op" disabled={busyBack || isBack(nav.path)} onclick={home}><Icon n="back" size={26} />{isBack(nav.path) ? "Volviendo al inicio" : busyBack ? "Trazando el regreso" : "Volver al inicio"}</button>
+      {#if vp.on}<button class="op" aria-pressed={voice.mute} onclick={() => { voice.mute = !voice.mute; if (voice.mute) globalThis.speechSynthesis?.cancel(); }}><Icon n="voice" size={26} />{voice.mute ? "Activar los avisos" : "Silenciar los avisos"}</button>{/if}
+      <button onclick={() => more?.close()}>Cerrar</button>{/if}
+  </dialog>
   <dialog bind:this={end} class="end">
     {#if sure}<h2>¿Descartar esta salida?</h2><p>Se borran {nf(L.dist / 1000, 2)} km y {hms(L.moving)}. No se puede recuperar.</p>
       <button class="bad" onclick={() => { title = ""; close(); void discard(); }}>Sí, descartar</button><button onclick={() => (sure = false)}>No, volver</button>
@@ -109,5 +138,5 @@
   .status{display:flex;flex-wrap:wrap;gap:4px;font-size:13px;margin-bottom:6px}.status span{border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--mut)}
   .pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;scrollbar-width:none;flex:1;min-height:0}.scroll{overflow-y:auto}section{height:100%;flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:0 1px}
   .pager{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;text-align:center;margin:6px 0}.pager button{font-size:24px;padding:0}.pager span{color:var(--mut)}.pager b{color:var(--ink)}
-  .ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ctl button{min-height:64px;font-size:20px}
+  .ctl{display:grid;grid-template-columns:1fr 1fr 64px;gap:8px}.ctl button{min-height:64px;font-size:20px}.mo{display:grid;place-items:center;padding:0}.mo :global(path){stroke-width:3.500}.op{display:flex;align-items:center;gap:12px;justify-content:flex-start;padding:0 18px}.msg{border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere;font-size:15px}.btn{display:grid;place-items:center;min-height:56px;margin-top:10px;border:1px solid var(--line);border-radius:12px;font-weight:600;text-decoration:none;color:var(--ink);text-align:center}.wa{background:#0b6b45;border-color:#0b6b45;color:#fff}.wrn{border-color:var(--bad)}.wrn small{color:var(--bad)!important}
 </style>

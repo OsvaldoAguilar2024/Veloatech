@@ -11,7 +11,7 @@ export type Live = {
   laps: { s: number; m: number }[]; lapT: number; lapD: number; eleRef: number | null;
   maxH: number; lapP: Avg; slope: { d: number; e: number }[];
   fix: { pos: Pos; dist: number; moving: number } | null;
-  prof?: { d: number; e: number }[]; profGap?: number; eleS?: number; // altimetría recorrida, hasta 240 puntos
+  prof?: { d: number; e: number }[]; profGap?: number; eleS?: number; ghost?: { id: string; base: number }; // altimetría recorrida, hasta 240 puntos
 };
 export const ZONES: [string, number][] = [["Z1 suave", 0], ["Z2 fondo", .55], ["Z3 tempo", .75], ["Z4 umbral", .9], ["Z5 VO2", 1.05], ["Z6 máximo", 1.2]];
 export const zoneOf = (w: number, ftp: number) => ZONES.reduce((z, x, i) => (w >= x[1] * ftp ? i : z), 0);

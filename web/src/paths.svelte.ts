@@ -1,6 +1,6 @@
 /** Ruta elegida y rutas guardadas. Viven solo en este celular, en su propia base para no tocar la de las salidas. */
 import { buildPath, climbAt, follow, parseGpx, type Follow, type Path } from "./path";
-import type { Ride } from "./engine";
+import type { Point, Ride } from "./engine"; import { movingPoints } from "./coach";
 class Nav {
   path = $state.raw<Path | null>(null); pos = $state.raw<Follow | null>(null); list = $state.raw<Path[]>([]);
   v = $state(0); // velocidad promedio reciente, m/s
@@ -24,7 +24,11 @@ export async function addFile(f: File, uid: number) {
   const { name, pts } = parseGpx(await f.text());
   return keep(buildPath(crypto.randomUUID(), uid, name || f.name.replace(/\.gpx$/i, "").slice(0, 60), pts));
 }
-export const ridePath = (r: Ride, uid: number) => buildPath("r-" + r.client_id, uid, r.name, (r.points ?? []).filter(p => p[1] != null).map(p => ({ lat: p[1]!, lon: p[2]!, ele: p[3] })), 120);
+export const ridePath = (r: Ride, uid: number) => buildPath("r-" + r.client_id, uid, r.name, movingPoints(r.points ?? []), 120);
+export const isBack = (p: Path | null) => !!p?.id.startsWith("back-");
+/** Guía de regreso por donde vino. Es temporal: se borra al terminar la salida. */
+export const goBack = (points: Point[], uid: number) => keep(buildPath("back-" + uid, uid, "Volver al inicio", movingPoints(points).map(({ s: _s, ...p }) => p).reverse(), 120));
+export async function endBack() { const b = nav.list.find(isBack) ?? (isBack(nav.path) ? nav.path : null); if (b) await removePath(b.id); }
 export const addRide = (r: Ride, uid: number) => keep(ridePath(r, uid));
 export async function removePath(id: string) { await tx("readwrite", s => s.delete(id)); nav.list = nav.list.filter(p => p.id !== id); if (nav.path?.id === id) pick(null); }
 export async function wipePaths() { for (const p of nav.list) await tx("readwrite", s => s.delete(p.id)); nav.list = []; pick(null); }

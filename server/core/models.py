@@ -24,6 +24,7 @@ class User(AbstractUser):
     weight_kg = models.PositiveSmallIntegerField("peso (kg)", null=True, blank=True, validators=[MinValueValidator(30), MaxValueValidator(250)])
     max_hr = models.PositiveSmallIntegerField("FC máxima (ppm)", null=True, blank=True, validators=[MinValueValidator(100), MaxValueValidator(230)])
     screens = models.JSONField("pantallas", default=list, blank=True)  # [{name, fields: [id]}]; vacío = las de fábrica
+    bike = models.JSONField("componentes de la bici", default=list, blank=True)  # [{name, limit, used, since}]
     icon_since = models.DateTimeField("ícono en el celular desde", null=True, blank=True, editable=False)
     icon_seen = models.DateTimeField("última vez desde el ícono", null=True, blank=True, editable=False)
     USERNAME_FIELD = "email"

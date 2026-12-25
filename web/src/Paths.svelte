@@ -1,12 +1,12 @@
 <script lang="ts">
   // Elegir o cargar la ruta que se va a rodar.
-  import { app, say } from "./app.svelte"; import { addFile, nav, pick, removePath } from "./paths.svelte"; import { nf } from "./format"; import Profile from "./Profile.svelte";
+  import { app, say } from "./app.svelte"; import { addFile, isBack, nav, pick, removePath } from "./paths.svelte"; import { hms, nf } from "./format"; import Profile from "./Profile.svelte";
   let input = $state<HTMLInputElement>(), busy = $state(false), more = $state(false);
-  const p = $derived(nav.path), pts = $derived(p?.e ? p.e.map((e, i) => ({ d: i * p.step, e })) : []), others = $derived(nav.list.filter(x => x.id !== p?.id));
+  const p = $derived(nav.path), pts = $derived(p?.e ? p.e.map((e, i) => ({ d: i * p.step, e })) : []), others = $derived(nav.list.filter(x => x.id !== p?.id && !isBack(x)));
   async function load() { const f = input?.files?.[0]; if (!f) return; busy = true; try { const r = await addFile(f, app.user!.id); say(r.e ? `Ruta lista: ${r.climbs.length} ${r.climbs.length === 1 ? "subida" : "subidas"}` : "Ruta lista. No trae altitud, así que no verás las subidas"); } catch (e) { say((e as Error).message || "No se pudo leer el archivo"); } busy = false; input!.value = ""; }
 </script>
 <div class="card"><b>Ruta</b>
-  {#if p}<p class="nm">{p.name}</p><p>{nf(p.total / 1000, 1)} km{p.e ? `, ${nf(p.up)} m de ascenso` : ", sin altitud"}</p>
+  {#if p}<p class="nm">{p.name}</p><p>{nf(p.total / 1000, 1)} km{p.e ? `, ${nf(p.up)} m de ascenso` : ", sin altitud"}{p.tm ? `. Tu tiempo: ${hms(p.tm[p.tm.length - 1])}` : ""}</p>
     {#if pts.length}<div class="pf"><Profile {pts} climbs={p.climbs} total={p.total} done /></div>
       {#each p.climbs as c, i}<p class="cl"><b>{i + 1}</b> En el km {nf(c.a / 1000, 1)}: {nf((c.b - c.a) / 1000, 1)} km al {nf(100 * c.gain / (c.b - c.a), 1)} %, {nf(c.gain)} m</p>{:else}<p>Sin subidas largas.</p>{/each}{/if}
   {:else}<p>Carga una ruta y verás cada subida con lo que falta para la cima.</p>{/if}

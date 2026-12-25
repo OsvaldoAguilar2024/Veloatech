@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, setMap, setUser, say, wipeLocal, dropHeart, sync } from "./app.svelte"; import { call } from "./api"; import Install from "./Install.svelte"; import { VERSION } from "./version"; import { checkVersion, update, ver } from "./update.svelte";
+  import { app, setMap, setUser, say, wipeLocal, dropHeart, sync } from "./app.svelte"; import { call } from "./api"; import Install from "./Install.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import { VERSION } from "./version"; import { checkVersion, update, ver } from "./update.svelte";
   let { ask }: { ask: (t: string, yes: () => void) => void } = $props();
   const u = app.user!; let f = $state({ name: u.name, city: u.city, ftp: u.ftp, wheel_mm: u.wheel_mm, weight_kg: u.weight_kg, max_hr: u.max_hr ?? null }), busy = $state(false), age = $state<number | null>(null);
   const est = $derived(age && age >= 18 && age <= 100 ? Math.round(208 - .7 * age) : null);
@@ -21,6 +21,9 @@
   <button class="pri" disabled={busy}>Guardar</button>
 </form>
 <h2>Pantallas</h2><button onclick={() => (app.editing = true)}>Editar mis pantallas</button>
+<h2>Avisos en la ruta</h2><Voice />
+<h2>Contacto de ayuda</h2><Help />
+<h2>Bicicleta</h2><button onclick={() => (app.bike = true)}>Ver el desgaste de mi bici</button>
 <Install />
 <h2>Versión</h2><p>Tienes la versión {VERSION}{ver.old && ver.next ? `. La más reciente es la ${ver.next}` : ""}</p>
 {#if ver.old}<button class="pri" disabled={ver.busy} onclick={() => run(update)}>{ver.busy ? "Actualizando" : "Actualizar a la última versión"}</button>

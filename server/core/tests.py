@@ -212,3 +212,12 @@ class Api(TestCase):
         self.client.logout()
         self.signup("otra@x.co")
         self.assertEqual(patch("Ajena").status_code, 404)
+
+    def test_bike(self):
+        self.signup()
+        patch = lambda v: self.client.patch("/api/me", json.dumps({"bike": v}), content_type="application/json")
+        p = {"name": "Cadena", "limit": 3000, "used": 120, "since": 1.79e12}
+        self.assertEqual(patch([p]).json()["user"]["bike"][0]["name"], "Cadena")
+        for bad in ("x", [1], [p] * 13, [{**p, "limit": 0}], [{**p, "name": ""}], [{**p, "since": None}], [{**p, "used": "1"}]):
+            self.assertEqual(patch(bad).status_code, 400, bad)
+        self.assertEqual(len(User.objects.get().bike), 1)

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, say, setUser } from "./app.svelte"; import { call } from "./api"; import Auth from "./Auth.svelte"; import Ride from "./Ride.svelte"; import History from "./History.svelte"; import Account from "./Account.svelte"; import Editor from "./Editor.svelte"; import { update, ver } from "./update.svelte"; import Icon from "./Icon.svelte";
+  import { app, say, setUser } from "./app.svelte"; import { call } from "./api"; import Auth from "./Auth.svelte"; import Ride from "./Ride.svelte"; import History from "./History.svelte"; import Account from "./Account.svelte"; import Editor from "./Editor.svelte"; import Bike from "./Bike.svelte"; import { update, ver } from "./update.svelte"; import Icon from "./Icon.svelte";
   let dlg = $state<HTMLDialogElement>(), q = $state(""), yes: () => void = () => {}, relog = $state(false);
   const ask = (t: string, fn: () => void) => { q = t; yes = fn; dlg?.showModal(); };
   try { app.dark = JSON.parse(localStorage.getItem("dark") ?? "null"); } catch { /* */ }
@@ -13,8 +13,8 @@
     {#if ver.old && !app.live && !app.editing}<button class="new" disabled={ver.busy} onclick={() => update().catch(e => say(e.message))}><i aria-hidden="true">!</i><span><b>{ver.busy ? "Actualizando" : `Hay una versión nueva${ver.next ? `: ${ver.next}` : ""}`}</b><small>{ver.busy ? "No cierres la aplicación" : "Toca para actualizar. No pierdes tus salidas."}</small></span></button>{/if}
     {#if app.expired && !app.live}<button class="warn" onclick={() => (relog = true)}>Tu sesión terminó. Toca para entrar y subir tus salidas.</button>{/if}
     {#if app.user.policy_ok === false && !app.live}<div class="card pol"><p>Actualizamos la <a href="/privacidad/" target="_blank">política de datos</a>. Léela y confirma que la aceptas para seguir usando tu cuenta.</p><button class="pri" onclick={accept}>Acepto la política</button></div>{/if}
-    <main>{#if app.editing}<Editor {ask} />{:else if app.live || app.view === "ride"}<Ride />{:else if app.view === "history"}<History {ask} />{:else}<Account {ask} />{/if}</main>
-    {#if !app.live && !app.editing}<nav>{#each tabs as [v, t, i]}<button class:dot={v === "account" && ver.old} aria-current={app.view === v ? "page" : undefined} onclick={() => { app.view = v; app.openRide = null; scrollTo(0, 0); }}><Icon n={i} size={26} />{t}</button>{/each}</nav>{/if}
+    <main>{#if app.editing}<Editor {ask} />{:else if app.bike && !app.live}<Bike {ask} />{:else if app.live || app.view === "ride"}<Ride />{:else if app.view === "history"}<History {ask} />{:else}<Account {ask} />{/if}</main>
+    {#if !app.live && !app.editing}<nav>{#each tabs as [v, t, i]}<button class:dot={v === "account" && ver.old} aria-current={app.view === v ? "page" : undefined} onclick={() => { app.view = v; app.bike = false; app.openRide = null; scrollTo(0, 0); }}><Icon n={i} size={26} />{t}</button>{/each}</nav>{/if}
   </div>
 {/if}
 {#if app.msg}<div class="toast" role="status">{app.msg}</div>{/if}
