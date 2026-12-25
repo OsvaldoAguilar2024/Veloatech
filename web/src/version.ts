@@ -1,2 +1,2 @@
 // Lo escribe .githooks/pre-commit. No editar a mano.
-export const VERSION = "1.33";
+export const VERSION = "1.34";

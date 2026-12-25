@@ -33,7 +33,7 @@ export function draw(cv: HTMLCanvasElement, d: Card) {
   const top = d.tall ? 190 : 72, low = H - (d.tall ? 190 : 64), F = (w: number, s: number, i = true) => `${i ? "italic " : ""}${w} ${s}px Exo, system-ui, sans-serif`;
   if (d.photo) {
     const s = Math.max(W / d.photo.width, H / d.photo.height), w = d.photo.width * s, h = d.photo.height * s; c.drawImage(d.photo, (W - w) / 2, (H - h) / 2, w, h);
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#04121fcc"); g.addColorStop(.28, "#04121f33"); g.addColorStop(.5, "#04121f55"); g.addColorStop(.78, "#04121fd9"); g.addColorStop(1, "#04121ff2"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#04121fcc"); g.addColorStop(.3, "#04121f1a"); g.addColorStop(.5, "#04121f33"); g.addColorStop(.78, "#04121fd9"); g.addColorStop(1, "#04121ff2"); c.fillStyle = g; c.fillRect(0, 0, W, H);
   } else { const g = c.createLinearGradient(0, 0, W * .5, H); g.addColorStop(0, "#0a5ad6"); g.addColorStop(.5, "#083a94"); g.addColorStop(1, "#061a3c"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   // Altimetría de fondo, detrás de los números.
   if (d.ele && d.ele.length > 2) {
@@ -47,9 +47,9 @@ export function draw(cv: HTMLCanvasElement, d: Card) {
   c.font = F(500, 36, false); c.fillStyle = "#d3e6ff"; c.fillText(day(d.at).replace(/^./, x => x.toUpperCase()), M, y);
   const stats = low - 170, big = stats - 150;
   // Recorrido
-  const by = y + 70, bh = big - 250 - by, q = fitBox(d.parts, M + 40, by, W - 2 * M - 80, bh);
+  const by = y + 70, bh = big - 250 - by, q = d.photo ? fitBox(d.parts, W - M - 290, y - 10, 280, 280) : fitBox(d.parts, M + 40, by, W - 2 * M - 80, bh); // Con foto va pequeño, para no taparla.
   c.lineJoin = c.lineCap = "round";
-  for (const [w, col, bl] of [[26, "#04163266", 0], [13, "#12e0f8", d.photo ? 0 : 26]] as const) { c.lineWidth = w; c.strokeStyle = col; c.shadowColor = bl ? "#12e0f8" : "transparent"; c.shadowBlur = bl; for (const p of q) { c.beginPath(); p.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b))); c.stroke(); } }
+  for (const [w, col, bl] of [[26, "#04163266", 0], [13, "#12e0f8", d.photo ? 0 : 26]] as const) { c.lineWidth = d.photo ? w * .62 : w; c.strokeStyle = col; c.shadowColor = bl ? "#12e0f8" : "transparent"; c.shadowBlur = bl; for (const p of q) { c.beginPath(); p.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b))); c.stroke(); } }
   c.shadowBlur = 0; c.shadowColor = "transparent"; if (d.photo) { c.shadowColor = "#000a"; c.shadowBlur = 18; }
   // Números
   const km = nf(d.dist / 1000, d.dist < 99950 ? 1 : 0); c.fillStyle = "#fff"; c.font = F(800, 250); c.fillText(km, M - 10, big); const kw = c.measureText(km).width; c.font = F(700, 84); c.fillStyle = "#12e0f8"; c.fillText("km", M + kw + 14, big);
