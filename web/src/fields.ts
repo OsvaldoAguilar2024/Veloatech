@@ -35,7 +35,7 @@ export const FIELDS: Record<string, Field> = {
   last_lap: F("Última vuelta", "", T, "", c => (c.L.laps.length ? hms(c.L.laps[c.L.laps.length - 1].s) : "--")),
   laps: F("Vuelta n.º", "", T, "", c => String(c.L.laps.length + 1)),
   clock: F("Hora", "", T, "", c => new Date(c.n.t).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: false })),
-  bat: F("Batería", "%", B, "", c => nf(c.n.bat ? c.n.bat.level * 100 : null), "La carga del celular. Se ve en Chrome de Android"),
+  bat: { ...F("Batería", "%", B, "", c => nf(c.n.bat ? c.n.bat.level * 100 : null), "Barra de colores: verde, amarilla desde 40 % y roja desde 20 %. Se ve en Chrome de Android"), wide: true, h: .6 },
   bat_left: F("Batería para", "h", B, "", c => { const s = c.n.bat?.left; if (s == null) return "--"; const m = Math.round(s / 300) * 5; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; }, "Horas que alcanza con el gasto de esta salida. Aparece tras unos 10 minutos"),
   power: F("Potencia", "W", P, "power", c => nf(c.n.power)),
   p3: F("Potencia 3 s", "W", P, "power", c => nf(c.n.p3), "Promedio de 3 segundos"),

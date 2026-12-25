@@ -7,6 +7,8 @@ export function timeLeft(from: Mark | null, now: Mark): number | null {
   const used = from.v - now.v, s = (now.t - from.t) / 1000;
   return used < .0299 || s < 600 ? null : now.v * s / used;
 }
+/** Rojo hasta 20, amarillo hasta 40, verde de ahí en adelante. */
+export const batColor = (p: number) => (p <= 20 ? { bg: "#c62828", ink: "#fff" } : p <= 40 ? { bg: "#ffc400", ink: "#15212a" } : { bg: "#23823d", ink: "#fff" });
 export const hasBattery = typeof navigator !== "undefined" && "getBattery" in navigator;
 let raw: { level: number; charging: boolean } | null = null, from: Mark | null = null;
 export function startBattery() { if (hasBattery) (navigator as any).getBattery().then((b: any) => (raw = b)).catch(() => {}); }
