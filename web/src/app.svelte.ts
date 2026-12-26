@@ -14,7 +14,7 @@ const cached = (): User | null => { try { return JSON.parse(localStorage.getItem
 
 export const app = $state({
   user: cached() as User | null, expired: false, view: "ride" as "ride" | "history" | "account", openRide: null as string | null, editing: false, bike: false, rival: null as Rival | null, hereT: 0,
-  live: null as Live | null, away: null as Away | null, now: { t: Date.now(), speed: null, wheel: false, power: null, p3: null, p10: null, p30: null, cad: null, hr: null, acc: null, ele: null } as Now,
+  live: null as Live | null, pocket: false, away: null as Away | null, now: { t: Date.now(), speed: null, wheel: false, power: null, p3: null, p10: null, p30: null, cad: null, hr: null, acc: null, ele: null } as Now,
   sensors: {} as Partial<Record<Slot, { name: string; ok: boolean }>>, gpsError: "", track: [] as [number, number][], here: null as [number, number] | null, map: mapPref(), canInstall: false, dimRisk: false,
   rides: [] as Row[], msg: "", dark: null as boolean | null,
 });
@@ -216,6 +216,12 @@ export function toggle() {
   startGps(); void persist();
   if (app.live.recording) void awake(); else lock?.release?.();
 }
+/** Bloquea los toques para llevar el celular en el jersey. Si estaba en pausa, sigue grabando. */
+export function setPocket(on: boolean) {
+  if (on && !app.live) return;
+  if (on && !app.live!.recording) toggle();
+  app.pocket = on; try { on ? sessionStorage.setItem("pocket", app.live!.id) : sessionStorage.removeItem("pocket"); } catch { /* */ }
+}
 export function markLap() { if (app.live) { if (S) lap(S); const x = lap(app.live); say(`Vuelta ${app.live.laps.length}: ${(x.m / 1000).toFixed(2).replace(".", ",")} km`); void persist(); } }
 export async function finish(name = "") {
   const L = app.live;
@@ -329,6 +335,7 @@ export async function boot() {
       app.track = (await db.loadPoints()).filter(p => p[1] != null).map(p => [p[1]!, p[2]!]);
       if (wasOn && L.lastT && Date.now() - L.lastT < 1800e3) { app.live.recording = true; startGps(); void awake(); say("Seguimos grabando. Si usas sensores, conéctalos de nuevo en la última pantalla"); }
       else { app.live.last = L.fix?.pos ?? L.last ?? null; startGps(); say("Tienes una salida en pausa"); } // Con la posición de ahora se sabe si rodó mientras estuvo cerrada.
+      try { if (app.live.recording && sessionStorage.getItem("pocket") === L.id) app.pocket = true; } catch { /* */ } // Si la página se recargó dentro del jersey, sigue bloqueada.
     }
   } catch { say("Este navegador no deja guardar datos. Sal del modo incógnito."); }
   if (app.user) void sensors.auto(s => s !== "hr" || !!app.user?.heart).catch(() => {});

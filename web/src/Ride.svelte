@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import Logo from "./Logo.svelte"; import Sponsor from "./Sponsor.svelte";
-  import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens, announce, back, newRoute } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
+  import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens, announce, back, newRoute, setPocket } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
   import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, PODIUM_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import Away from "./Away.svelte"; import Halt from "./Halt.svelte"; import { freshLum, light, MIN, setDark, setLum } from "./light.svelte"; import Sos from "./Sos.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
   import Grid from "./Grid.svelte"; import { autoName } from "./engine";
   const L = $derived(app.live), n = $derived(app.now), own = $derived(screens());
@@ -114,6 +114,7 @@
     {:else}<h2>Opciones</h2>
       <div class="lum"><span><b>Brillo</b><small>{light.lum === 100 ? "El de tu celular" : `${light.lum} % del de tu celular`}</small></span><button aria-label="Menos brillo" disabled={light.lum <= MIN} onclick={() => setLum(light.lum === 100 ? 90 : light.lum - 10)}>−</button><button aria-label="Más brillo" disabled={light.lum >= 100} onclick={() => setLum(light.lum + 10)}>+</button></div>
       <div class="two"><button aria-pressed={!night} class:pri={!night} onclick={() => setDark(false)}><Icon n="sun" />Día</button><button aria-pressed={night} class:pri={night} onclick={() => setDark(true)}><Icon n="moon" />Noche</button></div>
+      <button class="op pk" onclick={() => { more?.close(); setPocket(true); }}><Icon n="pocket" /><span><b>Modo bolsillo</b><small>Pantalla negra y sin toques. Sigue grabando.</small></span></button>
       {#if light.lum === 100}<p class="note">¿Necesitas más brillo? Súbelo en tu celular: una página web no puede.</p>{/if}
       <button class="op bad" onclick={openHelp}><Icon n="sos" size={26} />Pedir ayuda</button>
       <button class="op" disabled={busyBack || isBack(nav.path)} onclick={home}><Icon n="back" size={26} />{isBack(nav.path) ? "Volviendo al inicio" : busyBack ? "Trazando el regreso" : "Volver al inicio"}</button>
@@ -151,4 +152,4 @@
   .pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;scrollbar-width:none;flex:1;min-height:0}.scroll{overflow-y:auto}section{height:100%;flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:0 1px}
   .pager{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;text-align:center;margin:6px 0}.pager button{font-size:24px;padding:0}.pager span{color:var(--mut)}.pager b{color:var(--ink)}
   .ctl{display:grid;grid-template-columns:1fr 1fr 64px;gap:8px}.ctl button{min-height:64px;font-size:20px}.mo{display:grid;place-items:center;padding:0}.mo :global(path){stroke-width:3.500}.op{display:flex;align-items:center;gap:12px;justify-content:flex-start;padding:0 18px}.msg{border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere;font-size:15px}.btn{display:grid;place-items:center;min-height:56px;margin-top:10px;border:1px solid var(--line);border-radius:12px;font-weight:600;text-decoration:none;color:var(--ink);text-align:center}.wa{background:#0b6b45;border-color:#0b6b45;color:#fff}.wrn{border-color:var(--bad)}.wrn small{color:var(--bad)!important}
-@supports not (color:color-mix(in srgb,red,blue)){.av{background:var(--card)}}</style>
+@supports not (color:color-mix(in srgb,red,blue)){.av{background:var(--card)}}.pk small{display:block;color:var(--mut);font-weight:400;font-size:15px}.pk{text-align:left;padding-block:12px;line-height:1.3}</style>

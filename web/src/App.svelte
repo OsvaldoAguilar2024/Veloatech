@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, say } from "./app.svelte"; import Auth from "./Auth.svelte"; import Ride from "./Ride.svelte"; import History from "./History.svelte"; import Account from "./Account.svelte"; import Editor from "./Editor.svelte"; import Bike from "./Bike.svelte"; import { update, ver } from "./update.svelte"; import Icon from "./Icon.svelte"; import Renew from "./Renew.svelte"; import { light } from "./light.svelte"; import Gate from "./Gate.svelte"; import { fromIcon } from "./app.svelte"; import { here } from "./device"; import { APP } from "./brand";
+  import { app, say } from "./app.svelte"; import Auth from "./Auth.svelte"; import Ride from "./Ride.svelte"; import History from "./History.svelte"; import Account from "./Account.svelte"; import Editor from "./Editor.svelte"; import Bike from "./Bike.svelte"; import { update, ver } from "./update.svelte"; import Icon from "./Icon.svelte"; import Renew from "./Renew.svelte"; import { light } from "./light.svelte"; import Pocket from "./Pocket.svelte"; import Gate from "./Gate.svelte"; import { fromIcon } from "./app.svelte"; import { here } from "./device"; import { APP } from "./brand";
   let dlg = $state<HTMLDialogElement>(), q = $state(""), yes: () => void = () => {}, relog = $state(false), pass = $state(false), again = $state(false);
   const ask = (t: string, fn: () => void) => { q = t; yes = fn; dlg?.showModal(); };
   try { app.dark = JSON.parse(localStorage.getItem("dark") ?? "null"); } catch { /* */ }
@@ -20,6 +20,7 @@
   </div>
   {#if !pass}<Gate force={again} done={() => (pass = true)} />{/if}
 {/if}
+{#if app.live && app.pocket}<Pocket />{/if}
 {#if app.live && light.lum < 100}<div class="shade" style="opacity:{1 - light.lum / 100}"></div>{/if}
 {#if app.msg}<div class="toast" role="status">{app.msg}</div>{/if}
 <dialog bind:this={dlg}><p>{q}</p><div class="row"><button onclick={() => dlg?.close()}>Cancelar</button><button class="pri" onclick={() => { dlg?.close(); yes(); }}>Sí</button></div></dialog>
