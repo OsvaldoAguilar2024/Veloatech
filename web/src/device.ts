@@ -7,4 +7,5 @@ export function device(ua: string, mac = false): Device {
 const n = globalThis.navigator;
 export const here = device(n?.userAgent ?? "", n?.platform === "MacIntel" && n?.maxTouchPoints > 1), ios = here.ios;
 /** Abre esta misma página en Chrome desde Facebook, Instagram u otro navegador de Android. */
-export const inChrome = () => `intent://${location.host}/#Intent;scheme=https;package=com.android.chrome;end`;
+/** El código del grupo va en la dirección, porque Chrome no ve lo que quedó guardado en Facebook. */
+export const inChrome = (code: string | null = null) => `intent://${location.host}/${code ? `?g=${code}` : ""}#Intent;scheme=https;package=com.android.chrome;end`;

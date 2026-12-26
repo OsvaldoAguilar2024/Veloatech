@@ -108,8 +108,8 @@ export function wipeCrew() { crew.g = null; crew.hill = null; mine = null; crew.
 export const link = (code: string) => `${location.origin}/#g=${code}`;
 /** El código llega después del #, así que no viaja al servidor ni a otras páginas. Se guarda por si la persona aún debe registrarse. */
 export function readInvite() {
-  const c = /^#g=/.test(location.hash) ? readCode(location.hash) : null;
-  if (/^#g=/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+  const q = new URLSearchParams(location.search).get("g"), h = /^#g=/.test(location.hash), c = h ? readCode(location.hash) : q ? readCode(q) : null;
+  if (h || q) history.replaceState(null, "", location.pathname);
   if (c) set("crew-join", `${c} ${Date.now()}`);
   const [code, t] = (get("crew-join") ?? "").split(" ");
   if (code && Date.now() - Number(t) < 864e5) crew.invite = code; else dropInvite();
