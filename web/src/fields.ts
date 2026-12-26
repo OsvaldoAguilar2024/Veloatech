@@ -1,7 +1,7 @@
 /** Catálogo de datos que el ciclista puede poner en sus pantallas. */
 import { grade, mean, normalized, zoneOf, type Live } from "./engine";
 import { hms, nf } from "./format";
-import type { Rival } from "./coach"; import type { Bat } from "./battery";
+import type { Rival } from "./coach"; import { leftText, type Bat } from "./battery";
 import { gradeAt, type Climb, type Follow, type Path } from "./path";
 
 export type Screen = { name: string; fields: string[] };
@@ -36,7 +36,7 @@ export const FIELDS: Record<string, Field> = {
   laps: F("Vuelta n.º", "", T, "", c => String(c.L.laps.length + 1)),
   clock: F("Hora", "", T, "", c => new Date(c.n.t).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: false })),
   bat: { ...F("Batería", "%", B, "", c => nf(c.n.bat ? c.n.bat.level * 100 : null), "Barra de colores: verde, amarilla desde 40 % y roja desde 20 %. Se ve en Chrome de Android"), wide: true, h: .6 },
-  bat_left: F("Batería para", "h", B, "", c => { const s = c.n.bat?.left; if (s == null) return "--"; const m = Math.round(s / 300) * 5; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; }, "Horas que alcanza con el gasto de esta salida. Aparece tras unos 10 minutos"),
+  bat_left: F("Batería para", "h", B, "", c => leftText(c.n.bat?.left), "Horas aproximadas que alcanza. La primera vez aparece a los 20 o 30 minutos; después usa el gasto de tus salidas anteriores"),
   power: F("Potencia", "W", P, "power", c => nf(c.n.power)),
   p3: F("Potencia 3 s", "W", P, "power", c => nf(c.n.p3), "Promedio de 3 segundos"),
   p10: F("Potencia 10 s", "W", P, "power", c => nf(c.n.p10), "Promedio de 10 segundos"),

@@ -11,6 +11,7 @@ export type Live = {
   laps: { s: number; m: number }[]; lapT: number; lapD: number; eleRef: number | null;
   maxH: number; lapP: Avg; slope: { d: number; e: number }[];
   fix: { pos: Pos; dist: number; moving: number } | null;
+  last?: Pos | null; // dónde quedó antes de una pausa o de un cierre largo
   prof?: { d: number; e: number }[]; profGap?: number; eleS?: number; ghost?: { id: string; base: number }; // altimetría recorrida, hasta 240 puntos
 };
 export const ZONES: [string, number][] = [["Z1 suave", 0], ["Z2 fondo", .55], ["Z3 tempo", .75], ["Z4 umbral", .9], ["Z5 VO2", 1.05], ["Z6 máximo", 1.2]];
@@ -46,7 +47,7 @@ const MOVING = .8, MAX_SPEED = 30, LONG_STOP = 1800;
 export function step(L: Live, r: Reading, now: number, ftp: number): Point | null {
   const raw = L.lastT == null ? 0 : (now - L.lastT) / 1000;
   L.lastT = now;
-  if (raw > LONG_STOP) { L.fix = null; return null; } // Más de 30 min cerrada: se trata como pausa.
+  if (raw > LONG_STOP) { L.last = L.fix?.pos ?? L.last ?? null; L.fix = null; return null; } // Más de 30 min cerrada: se trata como pausa.
   const dt = Math.min(Math.max(raw, 0), 3);
   const lost = raw - dt + (r.speed == null && r.power == null && L.fix ? dt : 0);
   L.gap += lost;

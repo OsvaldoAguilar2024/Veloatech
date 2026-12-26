@@ -2,7 +2,7 @@
   import { tick, untrack } from "svelte";
   import Logo from "./Logo.svelte"; import Sponsor from "./Sponsor.svelte";
   import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens, announce, back, newRoute } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
-  import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, PODIUM_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import Halt from "./Halt.svelte"; import { freshLum, light, MIN, setDark, setLum } from "./light.svelte"; import Sos from "./Sos.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
+  import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, PODIUM_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import Away from "./Away.svelte"; import Halt from "./Halt.svelte"; import { freshLum, light, MIN, setDark, setLum } from "./light.svelte"; import Sos from "./Sos.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
   import Grid from "./Grid.svelte"; import { autoName } from "./engine";
   const L = $derived(app.live), n = $derived(app.now), own = $derived(screens());
   // La pantalla Subida se suma sola cuando la ruta cargada tiene subidas.
@@ -90,6 +90,7 @@
 {:else}
   <div class="status"><span class:on={n.acc != null && n.acc <= 35}>GPS</span>{#each slots as [s, name]}{#if app.sensors[s]}<span class:on={app.sensors[s]?.ok}>{name}</span>{/if}{/each}{#if crew.g}<span class:on={!crew.hide && n.t - crew.ok < 45e3}>{crew.hide ? "Grupo oculto" : "Compartiendo"}</span>{/if}<span class:on={L.recording}>{!L.recording ? "En pausa" : (n.speed ?? 0) > .8 || (n.power ?? 0) > 0 ? "Grabando" : "Grabando, esperando movimiento"}</span></div>
   {#if app.dimRisk && L.recording}<p class="dim">Este celular puede apagar la pantalla. Quita el ahorro de batería y sube el tiempo de pantalla.</p>{/if}
+  <Away />
   <div class="pages" bind:this={box} onscroll={() => { if (box) page = Math.round(box.scrollLeft / box.clientWidth); }}>
     {#each list as x, i}<section>{#if Math.abs(i - page) <= 1}<Grid fields={x.fields} {ctx} track={app.track} active={i === page} />{/if}</section>{/each}
     <section class="scroll"><h2>Grupo</h2><Crew invite /><Crew />{@render sensorPanel()}<Paths /><h2>Avisos</h2><Voice /><h2>Pantallas</h2><button disabled={L.recording} onclick={() => (app.editing = true)}>Editar mis pantallas</button>{#if L.recording}<p class="note">Pausa la salida para editarlas.</p>{/if}</section>
@@ -122,7 +123,7 @@
   <dialog bind:this={end} class="end">
     {#if sure}<h2>¿Descartar esta salida?</h2><p>Se borran {nf(L.dist / 1000, 2)} km y {hms(L.moving)}. No se puede recuperar.</p>
       <button class="bad" onclick={() => { title = ""; close(); void discard(); }}>Sí, descartar</button><button onclick={() => (sure = false)}>No, volver</button>
-    {:else}<h2>Terminar salida</h2><p>{nf(L.dist / 1000, 2)} km en {hms(L.moving)}.{short ? " Es muy corta: puedes guardarla o descartarla." : ""}</p>
+    {:else}<h2>Terminar salida</h2><p>{nf(L.dist / 1000, 2)} km en {hms(L.moving)}.{short ? " Es muy corta: puedes guardarla o descartarla." : ""}</p><Away />
       <label>Nombre<input bind:value={title} maxlength="80" placeholder={autoName(L.start)} enterkeyhint="done" onkeydown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}></label>
       <!-- svelte-ignore a11y_autofocus -->
       <button class="pri" autofocus onclick={() => { const t = title; title = ""; close(); void finish(t); }}>Guardar salida</button><button onclick={close}>Volver, sigue en pausa</button><button class="bad" onclick={() => (sure = true)}>Descartar</button>{/if}

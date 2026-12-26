@@ -4,7 +4,7 @@ import { DEFAULTS, FIELDS, MAX_SCREENS, POWER_SCREEN, withBattery, type Now, typ
 import { Sensors, type Key, type Slot } from "./ble";
 import * as db from "./db"; import { memo, rival, tick, tmAt, type Memo, type Rival } from "./coach"; import { speak, voice } from "./voice.svelte"; import type { Part } from "./bike"; import { endBack, goBack, loadPaths, nav, track as trackPath, wipePaths } from "./paths.svelte";
 import { raceFix, raceNews, crew, hist, mark, crewDone, crewTick, loadCrew, wipeCrew } from "./crew.svelte"; import { mateGap, splits } from "./crew";
-import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Ride } from "./engine";
+import { haversine as hav, lap, newLive, step, toRide, type Live, type Point, type Pos, type Reading, type Ride } from "./engine"; import { ASK, bridge, extra, fork, type Away } from "./away";
 
 export type User = { id: number; email: string; name: string; city: string; ftp: number; wheel_mm: number; weight_kg: number | null; max_hr?: number | null; bike?: Part[]; screens: Screen[]; heart: boolean; ads: boolean; staff: boolean; policy_ok?: boolean; terms_ok?: boolean; country?: string; map_url?: string; map_credit?: string };
 function mapPref() { try { return localStorage.getItem("map") !== "0"; } catch { return true; } }
@@ -14,7 +14,7 @@ const cached = (): User | null => { try { return JSON.parse(localStorage.getItem
 
 export const app = $state({
   user: cached() as User | null, expired: false, view: "ride" as "ride" | "history" | "account", openRide: null as string | null, editing: false, bike: false, rival: null as Rival | null, hereT: 0,
-  live: null as Live | null, now: { t: Date.now(), speed: null, wheel: false, power: null, p3: null, p10: null, p30: null, cad: null, hr: null, acc: null, ele: null } as Now,
+  live: null as Live | null, away: null as Away | null, now: { t: Date.now(), speed: null, wheel: false, power: null, p3: null, p10: null, p30: null, cad: null, hr: null, acc: null, ele: null } as Now,
   sensors: {} as Partial<Record<Slot, { name: string; ok: boolean }>>, gpsError: "", track: [] as [number, number][], here: null as [number, number] | null, map: mapPref(), canInstall: false, dimRisk: false,
   rides: [] as Row[], msg: "", dark: null as boolean | null,
 });
@@ -125,7 +125,7 @@ setInterval(() => {
   win = power == null ? [] : [...win, power].slice(-30);
   const over = (n: number) => { const w = win.slice(-n); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; }, wheel = get("wheel");
   app.now = { t: Date.now(), speed: wheel ?? get("gps", 4500), wheel: wheel != null, power, p3: over(3), p10: over(10), p30: over(30),
-    cad: get("cadCsc") ?? get("cadPower"), hr: app.user?.heart ? get("hr") : null, acc: get("acc", 8000), ele: pos?.ele ?? null, bat: battery(Date.now()) };
+    cad: get("cadCsc") ?? get("cadPower"), hr: app.user?.heart ? get("hr") : null, acc: get("acc", 8000), ele: pos?.ele ?? null, bat: battery(Date.now(), app.live?.id ?? null) };
   lowBattery();
   void group();
   const L = app.live;
@@ -133,6 +133,7 @@ setInterval(() => {
   const P = nav.path;
   if (L?.recording && P?.tm && nav.pos && !nav.pos.off && L.ghost?.id !== P.id) L.ghost = { id: P.id, base: L.moving - tmAt(P, nav.pos.d) }; // El reloj arranca al tomar la ruta.
   app.rival = L && P?.tm && L.ghost?.id === P.id ? rival(P, nav.pos, L.moving, L.ghost.base) : null;
+  if (L) shadow(L, { speed: app.now.speed, power, cad: app.now.cad, hr: app.now.hr, pos }); else drop();
   if (!L?.recording) return;
   const pt = step(L, { speed: app.now.speed, power, cad: app.now.cad, hr: app.now.hr, pos }, Date.now(), app.user?.ftp ?? 200);
   if (pt) { pending.push(pt); if (pos && pt[1] != null) app.track.push([pt[1], pt[2]!]); }
@@ -140,6 +141,33 @@ setInterval(() => {
   for (const t of tick(mem, L, { hr: app.now.hr }, voice.p, nav.path, nav.pos, app.rival)) if (voice.p.on && !voice.mute) announce(t);
   if (++sinceSave >= 5) void persist();
 }, 1000);
+
+// ---------- Lo rodado sin grabar ----------
+// Segunda cuenta que sigue en pausa o tras un cierre largo. Vive en memoria: si la app se cierra, queda la última posición (L.last).
+let S: Live | null = null, off: Point[] = [], cutAt = 0, told = 0;
+function drop() { S = null; off = []; told = 0; app.away = null; }
+function shadow(L: Live, r: Reading) {
+  if (S && S.id !== L.id) drop();
+  if (!S && L.last && r.pos && r.pos.t > L.last.t) {
+    S = fork(L); S.lastT = null; S.fix = null; bridge(S, L.last, r.pos); off = []; cutAt = app.track.length;
+    if (L.recording) { L.last = null; if (!extra(L, S)) { drop(); return; } }
+  }
+  if (!S) return;
+  const pt = step(S, r, Date.now(), app.user?.ftp ?? 200);
+  if (!L.recording && pt && off.length < 40000) off.push(pt);
+  app.away = extra(L, S);
+  if (!L.recording && app.away && app.away.m >= (told * 3 || ASK)) { told = app.away.m; announce("Estás en pausa y te estás moviendo. Toca Seguir para grabar."); try { navigator.vibrate?.([400, 150, 400, 150, 400]); } catch { /* */ } }
+}
+/** Suma o descarta lo rodado sin grabar. */
+export function takeAway(yes: boolean) {
+  const L = app.live; if (!L || !S) return;
+  if (yes) {
+    app.live = { ...S, recording: L.recording, last: L.recording ? null : S.fix?.pos ?? null, lastT: L.recording ? S.lastT : null, fix: L.recording ? S.fix : null };
+    pending.push(...off); app.track.splice(cutAt, 0, ...off.filter(p => p[1] != null).map(p => [p[1]!, p[2]!] as [number, number]));
+    if (!L.recording) { off = []; cutAt = app.track.length; S = fork(app.live); S.fix = null; told = 0; app.away = null; void persist(); return; }
+  } else if (!L.recording) { S = fork(L); S.fix = null; off = []; told = 0; app.away = null; L.last = app.here ? { lat: app.here[0], lon: app.here[1], ele: null, t: Date.now() } : null; void persist(); return; }
+  drop(); void persist();
+}
 
 /** Avisa una vez al 20 % y otra al 10 %, para alcanzar a guardar la salida. */
 let warned = 1;
@@ -179,11 +207,16 @@ export async function saveBike(bike: Part[]) { setUser((await call<{ user: User 
 export function toggle() {
   if (!app.user) return;
   if (!app.live) { app.live = newLive(crypto.randomUUID(), app.user.id, Date.now()); app.track = []; voice.mute = false; speak("Buena rodada."); }
-  else { app.live.recording = !app.live.recording; app.live.lastT = null; app.live.fix = null; }
+  else {
+    const L = app.live, on = !L.recording;
+    if (!on) { drop(); L.last = L.fix?.pos ?? null; S = fork(L); cutAt = app.track.length; }
+    else { L.last = null; if (S && !extra(L, S)) drop(); }
+    L.recording = on; L.lastT = null; L.fix = null;
+  }
   startGps(); void persist();
   if (app.live.recording) void awake(); else lock?.release?.();
 }
-export function markLap() { if (app.live) { const x = lap(app.live); say(`Vuelta ${app.live.laps.length}: ${(x.m / 1000).toFixed(2).replace(".", ",")} km`); void persist(); } }
+export function markLap() { if (app.live) { if (S) lap(S); const x = lap(app.live); say(`Vuelta ${app.live.laps.length}: ${(x.m / 1000).toFixed(2).replace(".", ",")} km`); void persist(); } }
 export async function finish(name = "") {
   const L = app.live;
   if (!L) return;
@@ -192,7 +225,7 @@ export async function finish(name = "") {
   await persist();
   if (pending.length) return; // No se pudo escribir: la salida sigue abierta.
   // Nunca se descarta sola: si no sirve, la persona la borra desde el resumen.
-  const ride = toRide($state.snapshot(L) as Live, await db.loadPoints());
+  const ride = toRide($state.snapshot(L) as Live, (await db.loadPoints()).sort((a, b) => a[0] - b[0]));
   ride.name = name.trim().slice(0, 80) || ride.name;
   await db.finishActive({ ...ride, uid: L.uid, synced: 0 }); crewDone();
   app.live = null; app.track = []; app.view = "history"; app.openRide = ride.client_id;
@@ -295,7 +328,7 @@ export async function boot() {
       L.recording = false; app.live = L;
       app.track = (await db.loadPoints()).filter(p => p[1] != null).map(p => [p[1]!, p[2]!]);
       if (wasOn && L.lastT && Date.now() - L.lastT < 1800e3) { app.live.recording = true; startGps(); void awake(); say("Seguimos grabando. Si usas sensores, conéctalos de nuevo en la última pantalla"); }
-      else say("Tienes una salida en pausa");
+      else { app.live.last = L.fix?.pos ?? L.last ?? null; startGps(); say("Tienes una salida en pausa"); } // Con la posición de ahora se sabe si rodó mientras estuvo cerrada.
     }
   } catch { say("Este navegador no deja guardar datos. Sal del modo incógnito."); }
   if (app.user) void sensors.auto(s => s !== "hr" || !!app.user?.heart).catch(() => {});

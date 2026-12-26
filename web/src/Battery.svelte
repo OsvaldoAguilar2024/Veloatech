@@ -3,7 +3,7 @@
   let { b, left }: { b: Bat | null | undefined; left: string } = $props();
   const p = $derived(b ? Math.round(b.level * 100) : 0), c = $derived(batColor(p));
 </script>
-<div class="b"><small>Batería{#if b?.charging}<i>cargando</i>{:else if left !== "--"}<i>para {left} h</i>{/if}</small>
+<div class="b"><small>Batería{#if b?.charging}<i>cargando</i>{:else if left !== "--"}<i>unas {left} h</i>{/if}</small>
   <div class="bar" role="img" aria-label={b ? `Batería ${p} por ciento` : "Batería sin dato"}><span class="t">{b ? `${p} %` : "--"}</span>
     {#if b}<span class="t f" style="background:{c.bg};color:{c.ink};clip-path:inset(0 {100 - Math.max(p, 3)}% 0 0)">{p} %</span>{/if}</div></div>
 <style>
