@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { app, say } from "./app.svelte"; import Auth from "./Auth.svelte"; import Ride from "./Ride.svelte"; import History from "./History.svelte"; import Account from "./Account.svelte"; import Editor from "./Editor.svelte"; import Bike from "./Bike.svelte"; import { update, ver } from "./update.svelte"; import Icon from "./Icon.svelte"; import Renew from "./Renew.svelte"; import Gate from "./Gate.svelte"; import { fromIcon } from "./app.svelte"; import { here } from "./device"; import { APP } from "./brand";
+  import { app, say } from "./app.svelte"; import Auth from "./Auth.svelte"; import Ride from "./Ride.svelte"; import History from "./History.svelte"; import Account from "./Account.svelte"; import Editor from "./Editor.svelte"; import Bike from "./Bike.svelte"; import { update, ver } from "./update.svelte"; import Icon from "./Icon.svelte"; import Renew from "./Renew.svelte"; import { light } from "./light.svelte"; import Gate from "./Gate.svelte"; import { fromIcon } from "./app.svelte"; import { here } from "./device"; import { APP } from "./brand";
   let dlg = $state<HTMLDialogElement>(), q = $state(""), yes: () => void = () => {}, relog = $state(false), pass = $state(false), again = $state(false);
   const ask = (t: string, fn: () => void) => { q = t; yes = fn; dlg?.showModal(); };
   try { app.dark = JSON.parse(localStorage.getItem("dark") ?? "null"); } catch { /* */ }
-  $effect(() => { document.documentElement.style.colorScheme = app.dark == null ? "" : app.dark ? "dark" : "light"; });
+  $effect(() => { const c = document.documentElement.classList; c.toggle("dark", app.dark === true); c.toggle("light", app.dark === false); });
+  // En la ruta y de día: blanco y negro puros, para leer al sol. Los diálogos van encima de la sombra, así que se atenúan aparte.
+  $effect(() => { const r = document.documentElement; r.classList.toggle("day", !!app.live && app.dark === false); r.style.setProperty("--lum", String(app.live ? light.lum / 100 : 1)); });
   const tabs = [["ride", "Rodar", "bike"], ["history", "Salidas", "map"], ["account", "Cuenta", "user"]] as const;
 </script>
 {#if !app.user || relog}<Auth done={() => (relog = false)} />
@@ -18,9 +20,10 @@
   </div>
   {#if !pass}<Gate force={again} done={() => (pass = true)} />{/if}
 {/if}
+{#if app.live && light.lum < 100}<div class="shade" style="opacity:{1 - light.lum / 100}"></div>{/if}
 {#if app.msg}<div class="toast" role="status">{app.msg}</div>{/if}
 <dialog bind:this={dlg}><p>{q}</p><div class="row"><button onclick={() => dlg?.close()}>Cancelar</button><button class="pri" onclick={() => { dlg?.close(); yes(); }}>Sí</button></div></dialog>
-<style>.ins{display:flex;gap:12px;align-items:center;text-align:left;border-color:var(--acc);margin-bottom:8px;padding:8px 14px}.ins img{border-radius:9px}.ins small{display:block;font-weight:400;color:var(--mut)}
+<style>.shade{position:fixed;inset:0;background:#000;pointer-events:none;z-index:20}.ins{display:flex;gap:12px;align-items:center;text-align:left;border-color:var(--acc);margin-bottom:8px;padding:8px 14px}.ins img{border-radius:9px}.ins small{display:block;font-weight:400;color:var(--mut)}
   .new{display:flex;gap:12px;align-items:center;text-align:left;border-color:#c62828;margin-bottom:8px;padding:10px 14px}.new i{flex:none;width:34px;height:34px;border-radius:50%;background:#c62828;color:#fff;font:800 22px/34px system-ui;text-align:center}.new small{display:block;font-weight:400;color:var(--mut)}.dot::after{content:"";position:absolute;top:6px;left:calc(50% + 12px);width:10px;height:10px;border-radius:50%;background:#c62828}
   .shell{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))}
   main{flex:1;display:flex;flex-direction:column;min-width:0}.live{height:100dvh}.live main{min-height:0}

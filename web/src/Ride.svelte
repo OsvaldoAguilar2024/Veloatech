@@ -2,7 +2,7 @@
   import { tick, untrack } from "svelte";
   import Logo from "./Logo.svelte"; import Sponsor from "./Sponsor.svelte";
   import { app, toggle, markLap, finish, startGps, sensors, say, screens, showHeart, showPower, discard, saveScreens, announce, back, newRoute } from "./app.svelte"; import { bleSupported, remembered, type Slot } from "./ble";
-  import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, PODIUM_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import Sos from "./Sos.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
+  import { hms, nf } from "./format"; import { BACK_SCREEN, CREW_SCREEN, PODIUM_SCREEN, RIVAL_SCREEN, climbScreen, lacksNew, withNew, type Ctx, type Screen } from "./fields"; import { isBack, nav } from "./paths.svelte"; import { voice } from "./voice.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import Halt from "./Halt.svelte"; import { freshLum, light, MIN, setDark, setLum } from "./light.svelte"; import Sos from "./Sos.svelte"; import { contact, helpText, waLink } from "./sos"; import { wear } from "./bike"; import Paths from "./Paths.svelte"; import Icon from "./Icon.svelte"; import Crew from "./Crew.svelte"; import { crew } from "./crew.svelte"; import { VERSION } from "./version";
   import Grid from "./Grid.svelte"; import { autoName } from "./engine";
   const L = $derived(app.live), n = $derived(app.now), own = $derived(screens());
   // La pantalla Subida se suma sola cuando la ruta cargada tiene subidas.
@@ -27,6 +27,8 @@
   const slots: [Slot, string][] = [["power", "Potencia"], ["csc", "Cadencia"], ["spd", "Velocidad"], ["hr", "Frec. cardiaca"]];
   let page = $state(0), box = $state<HTMLElement>(), busy = $state<Slot | null>(null);
   $effect(() => { startGps(); });
+  $effect(() => { if (L?.id) untrack(freshLum); });
+  const sys = matchMedia("(prefers-color-scheme: dark)"), night = $derived(app.dark ?? sys.matches);
   async function pair(s: Slot) {
     if (app.sensors[s]) return sensors.disconnect(s);
     if (s === "hr" && !app.user?.heart) return say("Primero autoriza la frecuencia cardiaca en Cuenta, Permisos");
@@ -82,7 +84,7 @@
   <button class="edit" class:wrn={worn && worn.k >= 1} onclick={() => { app.bike = true; scrollTo(0, 0); }}><Icon n="tool" size={28} /><span><b>Mi bici</b><small>{!worn ? "Lleva el desgaste de cadena, llantas y frenos" : worn.k >= 1 ? `Ya toca: ${worn.name.toLowerCase()}` : `Lo próximo: ${worn.name.toLowerCase()}, faltan ${nf(worn.limit - worn.km)} km`}</small></span><Icon n="go" /></button>
   <button class="edit" onclick={() => (app.editing = true)}><Icon n="screen" size={28} /><span><b>Editar mis pantallas ({own.length})</b><small>Elige los datos que ves en la ruta</small></span><Icon n="go" /></button>
   <button class="pri start" onclick={toggle}><b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l16 9-16 9z" fill="currentColor" /></svg>Iniciar salida</b><small>Empieza a grabar tu recorrido</small></button>
-  <p class="tip care"><Icon n="warn" />Mantén la pantalla encendida y la aplicación abierta mientras ruedas. Mira la pantalla solo cuando sea seguro.</p>
+  <p class="tip care"><Icon n="warn" />Mantén la pantalla encendida y la aplicación abierta mientras ruedas. Deja activado el brillo automático de tu celular para verla al sol. Mira la pantalla solo cuando sea seguro.</p>
   <Sponsor />
   <p class="note v">Versión {VERSION}</p>
 {:else}
@@ -98,6 +100,7 @@
     {#if L.recording}<button onclick={markLap}>Vuelta</button>{:else}<button class="bad" onclick={() => { sure = false; title ||= nav.path && !nav.path.id.startsWith("r-") ? nav.path.name : ""; end?.showModal(); }}>Terminar</button>{/if}
     <button class="mo" aria-label="Volver al inicio, ayuda y voz" onclick={() => { help = false; more?.showModal(); }}><Icon n="more" size={30} /></button>
   </div>
+  {#if page < list.length}<Halt />{/if}
   <dialog bind:this={more} class="end">
     {#if help}<h2>Pedir ayuda</h2>
       {#if to}<p>Se abre WhatsApp con este mensaje para <b>{to.name}</b>. Tú tocas enviar.</p>{:else}<p>Se abre WhatsApp con este mensaje. Eliges a quién y tocas enviar.</p>{/if}
@@ -108,6 +111,9 @@
       <p class="note">El mensaje necesita datos móviles. Si no tienes señal de datos, llama.</p>
       <button onclick={() => more?.close()}>Cerrar</button>
     {:else}<h2>Opciones</h2>
+      <div class="lum"><span><b>Brillo</b><small>{light.lum === 100 ? "El de tu celular" : `${light.lum} % del de tu celular`}</small></span><button aria-label="Menos brillo" disabled={light.lum <= MIN} onclick={() => setLum(light.lum === 100 ? 90 : light.lum - 10)}>−</button><button aria-label="Más brillo" disabled={light.lum >= 100} onclick={() => setLum(light.lum + 10)}>+</button></div>
+      <div class="two"><button aria-pressed={!night} class:pri={!night} onclick={() => setDark(false)}><Icon n="sun" />Día</button><button aria-pressed={night} class:pri={night} onclick={() => setDark(true)}><Icon n="moon" />Noche</button></div>
+      {#if light.lum === 100}<p class="note">¿Necesitas más brillo? Súbelo en tu celular: una página web no puede.</p>{/if}
       <button class="op bad" onclick={openHelp}><Icon n="sos" size={26} />Pedir ayuda</button>
       <button class="op" disabled={busyBack || isBack(nav.path)} onclick={home}><Icon n="back" size={26} />{isBack(nav.path) ? "Volviendo al inicio" : busyBack ? "Trazando el regreso" : "Volver al inicio"}</button>
       {#if vp.on}<button class="op" aria-pressed={voice.mute} onclick={() => { voice.mute = !voice.mute; if (voice.mute) globalThis.speechSynthesis?.cancel(); }}><Icon n="voice" size={26} />{voice.mute ? "Activar los avisos" : "Silenciar los avisos"}</button>{/if}
@@ -124,6 +130,7 @@
 {/if}
 <style>
   .end{width:min(92vw,400px)}.end h2{margin:0}.end button{width:100%;min-height:56px;margin-top:10px}.note .link{padding:0 4px;min-height:0;font-size:inherit;text-decoration:underline}
+  .lum{display:grid;grid-template-columns:minmax(0,1fr) 68px 68px;gap:8px;align-items:center;margin-top:10px}.lum button,.two button{margin:0}.lum button{font-size:28px;padding:0}.lum b{font-size:18px}.lum small{display:block;color:var(--mut)}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.two button{display:flex;align-items:center;justify-content:center;gap:8px}
   .dim{margin:0 0 6px;padding:6px 10px;border:1px solid var(--bad);border-radius:8px;font-size:14px}.pend{width:100%;margin-top:8px;border-color:var(--acc);text-align:left}
   header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px}.brand{width:min(210px,62%)}
   .av{flex:none;width:48px;height:48px;border-radius:50%;padding:0;background:color-mix(in srgb,var(--btn) 14%,var(--card));color:var(--acc)}h1{font-size:27px;margin:4px 0 0}.sub{margin:2px 0 12px;font-size:15px}

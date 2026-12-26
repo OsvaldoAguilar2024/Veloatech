@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, setMap, setUser, say, wipeLocal, dropHeart, sync } from "./app.svelte"; import { call } from "./api"; import { COUNTRIES, place } from "./country.svelte"; import { loadAltos, my, removeAlto } from "./myaltos.svelte"; import Install from "./Install.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import { VERSION } from "./version"; import { checkVersion, update, ver } from "./update.svelte";
+  import { app, setMap, setUser, say, wipeLocal, dropHeart, sync } from "./app.svelte"; import { call } from "./api"; import { COUNTRIES, place } from "./country.svelte"; import { loadAltos, my, removeAlto } from "./myaltos.svelte"; import { setDark } from "./light.svelte"; import Install from "./Install.svelte"; import Voice from "./Voice.svelte"; import Help from "./Help.svelte"; import { VERSION } from "./version"; import { checkVersion, update, ver } from "./update.svelte";
   let { ask }: { ask: (t: string, yes: () => void) => void } = $props();
   const u = app.user!; let f = $state({ name: u.name, city: u.city, country: u.country || place.cc || "ZZ", ftp: u.ftp, wheel_mm: u.wheel_mm, weight_kg: u.weight_kg, max_hr: u.max_hr ?? null }), busy = $state(false), age = $state<number | null>(null);
   const est = $derived(age && age >= 18 && age <= 100 ? Math.round(208 - .7 * age) : null);
@@ -35,7 +35,7 @@
 <label class="check"><input type="checkbox" checked={app.user?.heart} onchange={e => consent("heart", e)}>Guardar mi frecuencia cardiaca (pulso), que es un dato de salud</label>
 <label class="check"><input type="checkbox" checked={app.user?.ads} onchange={e => consent("ads", e)}>Recibir ofertas de ciclismo por correo</label>
 <label class="check" style="margin-top:16px"><input type="checkbox" checked={app.map} onchange={e => setMap(e.currentTarget.checked)}>Mostrar el mapa de calles. Usa datos móviles; sin él se ve solo la línea del recorrido</label>
-<h2>Colores</h2><div class="row">{#each [["Automática", null], ["Clara", false], ["Oscura", true]] as [t, v]}<button aria-pressed={app.dark === v} class:pri={app.dark === v} onclick={() => { app.dark = v as boolean | null; try { localStorage.setItem("dark", JSON.stringify(v)); } catch { /* */ } }}>{t}</button>{/each}</div>
+<h2>Colores</h2><div class="row">{#each [["Automática", null], ["Clara", false], ["Oscura", true]] as [t, v]}<button aria-pressed={app.dark === v} class:pri={app.dark === v} onclick={() => setDark(v as boolean | null)}>{t}</button>{/each}</div>
 <h2>Tus datos</h2><p><a href="/privacidad/" target="_blank">Política de datos</a>{" · "}<a href="/terminos/" target="_blank">Términos de uso</a>{#if u.staff}{" · "}<a href="/panel/">Panel del piloto</a>{/if}</p>
 <div class="row"><button onclick={data} disabled={busy}>Descargar mis datos</button><button onclick={out} disabled={busy}>Cerrar sesión</button></div>
 <p><button class="bad" disabled={busy} onclick={() => ask("Se borrarán tu cuenta y todas tus salidas. No se puede deshacer. ¿Borrar?", () => run(async () => { await call("DELETE", "me"); await wipeLocal(); }))}>Borrar mi cuenta</button></p>
