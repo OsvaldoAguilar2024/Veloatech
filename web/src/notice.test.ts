@@ -1,0 +1,7 @@
+import { expect, it } from "vitest"; import { notice } from "./notice";
+it("convierte la frase en un aviso corto", () => {
+  expect(notice("Kilómetro 15. Promedio 24. Tiempo 37 minutos.")).toEqual({ icon: "km", num: "15", big: "Promedio 24 km/h", small: ["37 minutos"], tone: "info" });
+  expect(notice("Kilómetro 5. Promedio 24. Tiempo 12 minutos. Vas 24 segundos adelante.")).toMatchObject({ num: "5", big: "Vas 24 segundos adelante", small: ["Promedio 24 km/h", "12 minutos"] });
+  expect(["Toma agua.", "Come algo.", "Toma agua y come algo.", "Pulso alto: 175.", "Te saliste de la ruta.", "De nuevo en la ruta.", "Terminaste la subida.", "Batería al 20 por ciento. Baja el brillo para que alcance.", "Carolina D. quedó a más de un kilómetro", "Coronaste el Alto de Patios en 26 minutos.", "Primero en el Alto de Patios. La copa es tuya."].map(t => { const n = notice(t); return `${n.icon}|${n.num ?? ""}|${n.big}|${n.small}`; })).toEqual(["drop||Toma agua|", "food||Come algo|", "both||Agua y comida|", "hr|175|Pulso alto|", "warn||Te saliste de la ruta|", "pin||De nuevo en la ruta|", "peak||Terminaste la subida|", "bat|20 %|Batería baja|Baja el brillo para que alcance", "crew||Carolina D. quedó a más de un kilómetro|", "peak||Coronaste el Alto de Patios en 26 minutos|", "cup||Primero en el Alto de Patios|La copa es tuya"]);
+  expect(notice("Empieza la subida 1 de 2: 6,2 kilómetros al 8 por ciento.")).toMatchObject({ big: "6,2 km al 8 %", small: ["Subida 1 de 2"] });
+});

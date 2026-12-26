@@ -1,8 +1,8 @@
 /** Avisos de la salida: qué decir y cuándo. Cálculo puro; la voz vive en voice.svelte.ts. */
 import { haversine, type Live, type Point } from "./engine";
 import type { Follow, Path } from "./path";
-export type Prefs = { on: boolean; km: number; drink: number; eat: number; hr: number }; // km; minutos; minutos; ppm. 0 = apagado
-export const PREFS: Prefs = { on: false, km: 5, drink: 20, eat: 45, hr: 0 };
+export type Prefs = { on: boolean; show: boolean; km: number; drink: number; eat: number; hr: number }; // km; minutos; minutos; ppm. 0 = apagado
+export const PREFS: Prefs = { on: false, show: true, km: 5, drink: 20, eat: 45, hr: 0 };
 export type Memo = { dist: number; moving: number; high: number; told: number; off: number; lost: boolean; back: boolean; done: boolean };
 export const memo = (L: Live): Memo => ({ dist: L.dist, moving: L.moving, high: 0, told: -1e9, off: 0, lost: false, back: false, done: false });
 

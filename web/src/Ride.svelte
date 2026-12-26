@@ -79,7 +79,7 @@
   <button class="edit crew" class:onn={!!crew.g} aria-expanded={team} onclick={() => (team = !team)}><Icon n="crew" size={28} /><span><b>{crew.g ? crew.g.name : "Rodar en grupo"}</b><small>{crew.g ? (crew.g.members.length === 1 ? "Solo estás tú. Invita a tus compañeros" : `${crew.g.members.length} ciclistas en el grupo`) : "Véanse en el mapa y compitan en un alto"}</small></span><Icon n="go" /></button>
   {#if team}<Crew />{/if}
   {@render sensorPanel()}
-  <button class="edit" aria-expanded={talk} onclick={() => (talk = !talk)}><Icon n="voice" size={28} /><span><b>Avisos con voz</b><small>{vp.on ? [vp.km ? (vp.km === 1 ? "Cada km" : `Cada ${vp.km} km`) : "", vp.drink ? `agua ${vp.drink} min` : "", vp.eat ? `comida ${vp.eat} min` : ""].filter(Boolean).join(", ") || "Solo subidas y ruta" : "Apagados. Escucha tu ritmo sin mirar"}</small></span><Icon n="go" /></button>
+  <button class="edit" aria-expanded={talk} onclick={() => (talk = !talk)}><Icon n="voice" size={28} /><span><b>Avisos en la ruta</b><small>{vp.on || vp.show ? [vp.km ? (vp.km === 1 ? "Cada km" : `Cada ${vp.km} km`) : "", vp.drink ? `agua ${vp.drink} min` : "", vp.eat ? `comida ${vp.eat} min` : ""].filter(Boolean).join(", ") + (vp.on ? ". Con voz" : ". Sin voz") : "Apagados. Distancia, agua y comida"}</small></span><Icon n="go" /></button>
   {#if talk}<Voice />{/if}
   <button class="edit" class:wrn={worn && worn.k >= 1} onclick={() => { app.bike = true; scrollTo(0, 0); }}><Icon n="tool" size={28} /><span><b>Mi bici</b><small>{!worn ? "Lleva el desgaste de cadena, llantas y frenos" : worn.k >= 1 ? `Ya toca: ${worn.name.toLowerCase()}` : `Lo próximo: ${worn.name.toLowerCase()}, faltan ${nf(worn.limit - worn.km)} km`}</small></span><Icon n="go" /></button>
   <button class="edit" onclick={() => (app.editing = true)}><Icon n="screen" size={28} /><span><b>Editar mis pantallas ({own.length})</b><small>Elige los datos que ves en la ruta</small></span><Icon n="go" /></button>
@@ -118,7 +118,7 @@
       {#if light.lum === 100}<p class="note">¿Necesitas más brillo? Súbelo en tu celular: una página web no puede.</p>{/if}
       <button class="op bad" onclick={openHelp}><Icon n="sos" size={26} />Pedir ayuda</button>
       <button class="op" disabled={busyBack || isBack(nav.path)} onclick={home}><Icon n="back" size={26} />{isBack(nav.path) ? "Volviendo al inicio" : busyBack ? "Trazando el regreso" : "Volver al inicio"}</button>
-      {#if vp.on}<button class="op" aria-pressed={voice.mute} onclick={() => { voice.mute = !voice.mute; if (voice.mute) globalThis.speechSynthesis?.cancel(); }}><Icon n="voice" size={26} />{voice.mute ? "Activar los avisos" : "Silenciar los avisos"}</button>{/if}
+      {#if vp.on}<button class="op" aria-pressed={voice.mute} onclick={() => { voice.mute = !voice.mute; if (voice.mute) globalThis.speechSynthesis?.cancel(); }}><Icon n="voice" size={26} />{voice.mute ? "Activar la voz" : "Silenciar la voz"}</button>{/if}
       <button onclick={() => more?.close()}>Cerrar</button>{/if}
   </dialog>
   <dialog bind:this={end} class="end">

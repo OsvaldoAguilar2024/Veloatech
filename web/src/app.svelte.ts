@@ -1,4 +1,5 @@
 /** Estado de la aplicación: sesión, grabación, sensores y sincronización. */
+import { show } from "./flash.svelte";
 import { call, ApiError } from "./api";
 import { DEFAULTS, FIELDS, MAX_SCREENS, POWER_SCREEN, withBattery, type Now, type Screen } from "./fields"; import { battery, hasBattery, startBattery } from "./battery";
 import { Sensors, type Key, type Slot } from "./ble";
@@ -138,7 +139,7 @@ setInterval(() => {
   const pt = step(L, { speed: app.now.speed, power, cad: app.now.cad, hr: app.now.hr, pos }, Date.now(), app.user?.ftp ?? 200);
   if (pt) { pending.push(pt); if (pos && pt[1] != null) app.track.push([pt[1], pt[2]!]); }
   if (!mem || memFor !== L.id) { mem = memo(L); memFor = L.id; }
-  for (const t of tick(mem, L, { hr: app.now.hr }, voice.p, nav.path, nav.pos, app.rival)) if (voice.p.on && !voice.mute) announce(t);
+  for (const t of tick(mem, L, { hr: app.now.hr }, voice.p, nav.path, nav.pos, app.rival)) if (voice.p.show || (voice.p.on && !voice.mute)) announce(t);
   if (++sinceSave >= 5) void persist();
 }, 1000);
 
@@ -156,7 +157,7 @@ function shadow(L: Live, r: Reading) {
   const pt = step(S, r, Date.now(), app.user?.ftp ?? 200);
   if (!L.recording && pt && off.length < 40000) off.push(pt);
   app.away = extra(L, S);
-  if (!L.recording && app.away && app.away.m >= (told * 3 || ASK)) { told = app.away.m; announce("Estás en pausa y te estás moviendo. Toca Seguir para grabar."); try { navigator.vibrate?.([400, 150, 400, 150, 400]); } catch { /* */ } }
+  if (!L.recording && app.away && app.away.m >= (told * 3 || ASK)) { told = app.away.m; speak("Estás en pausa y te estás moviendo. Toca Seguir para grabar."); try { navigator.vibrate?.([400, 150, 400, 150, 400]); } catch { /* */ } }
 }
 /** Suma o descarta lo rodado sin grabar. */
 export function takeAway(yes: boolean) {
@@ -194,8 +195,8 @@ async function group() {
 }
 let mem: Memo | null = null, memFor = "";
 export const newRoute = () => { mem = null; }; // Una ruta nueva reinicia lo ya avisado.
-/** Muestra el aviso y, si la persona lo activó, lo dice. */
-export function announce(t: string) { say(t); speak(t); }
+/** Muestra el aviso en grande durante la salida y, si la persona activó la voz, lo dice. */
+export function announce(t: string) { if (voice.p.show && app.live) show(t); else say(t); speak(t); }
 /** Traza el regreso por donde vino. */
 export async function back() {
   if (!app.live) return;
