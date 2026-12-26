@@ -42,3 +42,10 @@ if (!quieto) {
     requestAnimationFrame(cuadroNuevo); };
   requestAnimationFrame(cuadroNuevo);
 }
+// El celular en el bolsillo de atrás del jersey, en modo bolsillo.
+$("bolsa").innerHTML = `<path d="M0 214C90 180 170 196 250 176S430 120 560 150V260H0Z" fill="var(--m2)"/>
+<path d="M150 260C146 180 128 96 160 0H400C432 96 414 180 410 260Z" fill="#0a68e8"/><path d="M150 260C147 200 137 140 142 80L128 120C120 170 128 220 132 260ZM410 260C413 200 423 140 418 80L432 120C440 170 432 220 428 260Z" fill="#0850b8"/>
+<path d="M150 44H410" stroke="#12e0f8" stroke-width="12"/><path d="M280 0V120" stroke="#0850b8" stroke-width="3" opacity=".6"/>
+<g id="cel"><rect x="233" y="64" width="94" height="180" rx="15" fill="#05090c" stroke="#5b6f7d" stroke-width="3"/><circle cx="280" cy="106" r="24" fill="none" stroke="#33424c" stroke-width="5"/><circle class="aro" cx="280" cy="106" r="24" fill="none" stroke="#12e0f8" stroke-width="5" stroke-linecap="round" pathLength="1" stroke-dasharray=".68 1" transform="rotate(-90 280 106)"/><path d="M274 104v-5a6 6 0 0 1 12 0v5M271 104h18v12h-18z" fill="none" stroke="#dfe7ec" stroke-width="3" stroke-linejoin="round"/></g>
+<path d="M144 152C190 160 370 160 416 152L411 260H149Z" fill="#0a5bd0"/><path d="M144 152C190 160 370 160 416 152" fill="none" stroke="#12e0f8" stroke-width="7"/><path d="M231 158V260M329 158V260" stroke="#0747a3" stroke-width="4" stroke-dasharray="7 5"/>
+<g transform="translate(470 66)"><circle r="7" fill="#d62839"/><text x="14" y="6" font-size="17" font-weight="700" fill="var(--ink)">Graba</text></g>`;

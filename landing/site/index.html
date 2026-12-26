@@ -90,12 +90,12 @@
     <video id="via" muted loop playsinline preload="none" poster="foto/via.webp" width="1280" height="720"><source src="foto/via.mp4" type="video/mp4"></video>
     <div class="avisos" id="avisos"><img class=on src="foto/aviso-0.webp" width="472" height="696" alt="" loading="lazy"><img src="foto/aviso-1.webp" width="472" height="696" alt="" loading="lazy"><img src="foto/aviso-2.webp" width="472" height="696" alt="" loading="lazy"><img src="foto/aviso-3.webp" width="472" height="696" alt="" loading="lazy"></div>
     <svg class="ondas" viewBox="0 0 300 120" aria-hidden="true"><path d="M52 28q-18 32 0 64"/><path d="M30 14q-28 46 0 92"/><path d="M248 28q18 32 0 64"/><path d="M270 14q28 46 0 92"/></svg>
-    <ul class="dice" id="dice"><li class="on">Kilómetro 10. Promedio 24. Tiempo 25 minutos.</li><li>Toma agua.</li><li>Empieza la subida 1 de 2: 6 kilómetros al 8 por ciento.</li><li>Vas 24 segundos adelante.</li></ul></div></div>
+    <ul class="dice" id="dice"><li class="on">Kilómetro 10. Promedio 24. Tiempo 25 minutos.</li><li>Toma agua.</li><li>Empieza la subida 1 de 2: 6 kilómetros al 8 por ciento.</li><li>Come algo.</li></ul></div></div>
   <div class="wrap"><div class="say">
-    <h2>Te habla para que mires la vía</h2>
-    <p class="wide">Escucha tu distancia, promedio y tiempo cada tantos kilómetros. También te recuerda tomar agua y comer, y avisa cuando empieza una subida o te sales de la ruta.</p>
+    <h2>Te avisa en grande y con voz</h2>
+    <p class="wide">Con el viento y los carros no siempre se oye. Por eso cada aviso llena la pantalla unos segundos: tus kilómetros y tu promedio, la hora de tomar agua o comer, la subida que empieza o que te saliste de la ruta.</p>
     <p><button class="btn light" id="oir" type="button">Escuchar un ejemplo</button></p>
-    <p class="fine" id="oirn" role="status">Tú decides qué avisa y cada cuánto. Viene apagado.</p>
+    <p class="fine" id="oirn" role="status">Tú decides qué avisa y cada cuánto. En la pantalla viene encendido; la voz la activas tú.</p>
   </div></div>
 </section>
 
@@ -125,6 +125,7 @@
     <figure><svg id="duelo" viewBox="0 0 560 260" role="img" aria-label="Un ciclista sube adelante de la sombra de su salida anterior por 24 segundos"></svg><h3>Corre contra ti mismo</h3><p>Repite una salida tuya y ve cuántos segundos vas adelante o atrás de tu tiempo anterior.</p></figure>
     <figure><svg id="vuelta" viewBox="0 0 560 260" role="img" aria-label="Mapa con el regreso marcado hasta el punto de inicio"></svg><h3>Vuelve por donde viniste</h3><p>¿Te perdiste o te cansaste? Un toque traza el regreso en el mapa y te avisa al llegar.</p></figure>
     <figure><svg id="ayuda" viewBox="0 0 560 260" role="img" aria-label="Mensaje de ayuda con la ubicación en un mapa"></svg><h3>Pide ayuda con tu ubicación</h3><p>Abre WhatsApp con un mensaje listo y el punto exacto. Tú lo envías. Necesita datos móviles y no reemplaza a los servicios de emergencia.</p></figure>
+    <figure><svg id="bolsa" viewBox="0 0 560 260" role="img" aria-label="Un celular con la pantalla negra y un candado, guardado en el bolsillo del jersey"></svg><h3>Llévalo en el jersey</h3><p>¿No tienes soporte? El modo bolsillo pone la pantalla en negro, no responde a los toques y sigue grabando. Para abrirlo, deja el dedo dos segundos. Cuida de no oprimir el botón de encendido: si la pantalla se apaga, deja de grabar.</p></figure>
   </div>
 </section>
 
@@ -175,7 +176,7 @@
   <h2>De la puerta a la ruta</h2>
   <ol class="steps">
     <li><h3>Entra con tu correo</h3><p>Te llega un código de seis números. No hay contraseña que recordar. Ahí mismo la app te ayuda a dejar el ícono en tu celular.</p></li>
-    <li><h3>Monta el celular</h3><p>Usa un soporte firme en el manubrio. Conecta los sensores si tienes.</p></li>
+    <li><h3>Monta el celular</h3><p>Usa un soporte firme en el manubrio, o llévalo en el jersey con el modo bolsillo. Conecta los sensores si tienes.</p></li>
     <li><h3>Rueda</h3><p>Al terminar, le pones nombre y queda en tu historial. Desde ahí la llevas a Strava.</p></li>
   </ol>
 </section>
@@ -184,7 +185,7 @@
   <h2>Preguntas frecuentes</h2>
   <div class="faq">
     <details><summary>¿Gasta datos en la ruta?</summary><p>No los necesita para grabar. El mapa de calles sí usa datos y lo puedes apagar. Después de abrirla la primera vez, funciona sin señal y sube la salida cuando vuelves a tener internet.</p></details>
-    <details><summary>¿Tengo que dejar la pantalla encendida?</summary><p>Sí. Los navegadores pueden detener el GPS cuando la pantalla se apaga. La aplicación la mantiene encendida, así que sal con buena batería o lleva una externa en recorridos largos. En la pantalla ves cuánta te queda (en Chrome de Android).</p></details>
+    <details><summary>¿Tengo que dejar la pantalla encendida?</summary><p>Sí. Los navegadores pueden detener el GPS cuando la pantalla se apaga. La aplicación la mantiene encendida, y en el modo bolsillo se ve negra pero sigue activa. Así que sal con buena batería o lleva una externa en recorridos largos. En la pantalla ves cuánta te queda (en Chrome de Android).</p></details>
     <details><summary>¿Quién ve mis recorridos?</summary><p>Tus salidas, solo tú, desde tu cuenta. No las publicamos ni se las damos a patrocinadores. Si te unes a un grupo, sus integrantes ven tu nombre y dónde vas mientras grabas; al terminar, esa ubicación se borra. Si enciendes el mapa, su proveedor recibe tu dirección IP y la zona que miras, no tu cuenta. Puedes descargar todos tus datos o borrar la cuenta cuando quieras. <a href="https://app.velo.oatech.com.co/privacidad/">Lee la política de datos</a>.</p></details>
     <details><summary>¿Va a tener publicidad?</summary><p>Sí, de patrocinadores que apoyan el proyecto: en el registro, la pantalla de inicio, el historial y el resumen de la salida. Nunca mientras ruedas. No reciben tus datos ni tus recorridos.</p></details>
     <details><summary>¿Qué significa que sea un piloto?</summary><p>Que es una primera versión y puede tener fallas. No la uses como única referencia en una competencia.</p></details>
