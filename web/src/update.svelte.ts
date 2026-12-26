@@ -1,10 +1,11 @@
+import { limit } from "./api";
 /** Versión nueva: compara los archivos abiertos con los que tiene el servidor. */
 export const ver = $state({ old: false, busy: false, checked: false, next: "" });
 let last = 0;
 export async function checkVersion(force = false): Promise<boolean | null> {
   if (!import.meta.env.PROD || (!force && Date.now() - last < 300e3)) return null;
   try {
-    const r = await fetch("/version.json", { cache: "no-store", signal: AbortSignal.timeout(8000) }), { files, version } = await r.json() as { files: string[]; version?: string };
+    const r = await fetch("/version.json", { cache: "no-store", signal: limit(8000) }), { files, version } = await r.json() as { files: string[]; version?: string };
     if (!r.ok || !files?.length) return null;
     last = Date.now(); ver.checked = true; ver.next = version ?? "";
     ver.old = !files.every(f => document.querySelector(`[src$="${f}"],[href$="${f}"]`));

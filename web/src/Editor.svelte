@@ -37,7 +37,7 @@
   .top{display:flex;justify-content:space-between;align-items:center}.top h2{margin:0}
   .tabs{display:flex;gap:6px;overflow-x:auto;padding:6px 2px}.tabs button{flex:none}.tabs .on{border-color:var(--acc);color:var(--acc)}
   .count{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.count span{flex:1}.count button{width:52px;font-size:22px;padding:0}.count b{font-size:22px;min-width:26px;text-align:center}
-  .prev{height:min(56dvh,500px)}.tools{display:grid;grid-template-columns:1fr 52px 52px auto;gap:6px;margin-top:8px}.tools button{padding:6px 10px}
-  .pick{width:min(94vw,480px);max-width:none;max-height:86dvh;padding:0 14px 14px}.pick .top{position:sticky;top:0;background:var(--card);padding:10px 0}h3{font-size:15px;color:var(--mut);margin:16px 0 4px}
+  .prev{height:min(56vh,500px);height:min(56dvh,500px)}.tools{display:grid;grid-template-columns:1fr 52px 52px auto;gap:6px;margin-top:8px}.tools button{padding:6px 10px}
+  .pick{width:min(94vw,480px);max-width:none;max-height:86vh;max-height:86dvh;padding:0 14px 14px}.pick .top{position:sticky;top:0;background:var(--card);padding:10px 0}h3{font-size:15px;color:var(--mut);margin:16px 0 4px}
   .opt{display:block;width:100%;text-align:left;margin:4px 0}.opt small{display:block;font-weight:400;color:var(--mut)}
 </style>

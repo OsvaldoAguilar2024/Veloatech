@@ -27,7 +27,7 @@
   {:else}<button class="link" onclick={() => (stuck = true)}>{has ? "No encuentro el ícono" : "No me deja instalarla"}</button>{/if}
 </dialog>
 <style>
-  .gate{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;padding:max(28px,env(safe-area-inset-top)) max(22px,calc(50vw - 220px)) max(24px,env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);overflow-y:auto;text-align:center}
+  .gate{position:fixed;inset:0;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;padding:max(28px,env(safe-area-inset-top)) max(22px,calc(50vw - 220px)) max(24px,env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);overflow-y:auto;text-align:center}
   .gate[open]{display:flex;flex-direction:column;align-items:center;gap:14px}.gate>img:first-child{border-radius:24px;margin-top:auto}h1:focus{outline:0}h1{font-size:29px;line-height:1.15;margin:4px 0 0}p{margin:0;font-size:18px;max-width:34ch}
   .pri,.btn,.gate>button:not(.link){width:100%;min-height:62px;font-size:20px}.btn{display:grid;place-items:center;border-radius:12px;background:var(--btn);color:var(--onbtn);font-weight:700;text-decoration:none}
   .st{width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px;font-size:17px}.tip{text-align:left;border:1px solid var(--acc);border-radius:12px;padding:12px 14px;font-size:17px}.note{font-size:15px}.ph{border-radius:15px;margin-top:8px}small{margin-top:-8px}

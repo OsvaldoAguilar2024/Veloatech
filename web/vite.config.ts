@@ -18,5 +18,6 @@ const offline = (): Plugin => ({
 });
 export default defineConfig({
   plugins: [svelte(), offline()],
+  build: { target: ["chrome90", "safari15"] }, // celulares con el navegador sin actualizar
   server: { proxy: { "/api": "http://localhost:8000", "/admin": "http://localhost:8000", "/panel": "http://localhost:8000", "/privacidad": "http://localhost:8000", "/static": "http://localhost:8000" } },
 });

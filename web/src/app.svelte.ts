@@ -63,7 +63,7 @@ export function showHeart() {
 export function showPower() {
   const s = $state.snapshot(screens()) as Screen[];
   if (s.length >= MAX_SCREENS || s.some(x => x.fields.some(f => FIELDS[f]?.needs === "power"))) return;
-  s.push(structuredClone(POWER_SCREEN)); saveScreens(s); say("Agregamos la pantalla Potencia");
+  s.push(JSON.parse(JSON.stringify(POWER_SCREEN))); saveScreens(s); say("Agregamos la pantalla Potencia");
 }
 /** Se guarda primero en el celular; sube a la cuenta cuando haya datos. */
 export function saveScreens(s: Screen[]) { if (!app.user) return; setDirty(true); setUser({ ...app.user, screens: s }); void sync(); }

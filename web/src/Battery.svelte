@@ -10,4 +10,4 @@
   .b{flex:1;min-height:0;display:flex;align-items:center;gap:12px;padding:3px 10px 3px 4px}small{flex:none;text-align:left;font-size:15px;line-height:1.25;color:var(--ink)}i{display:block;font-style:normal;font-weight:700}
   .bar{position:relative;flex:1;height:100%;min-height:0;border:2.5px solid var(--ink);border-radius:10px;container-type:size;background:light-dark(#dfe6ec,#0c1318)}.bar::after{content:"";position:absolute;right:-9px;top:28%;height:44%;width:6px;border-radius:0 4px 4px 0;background:var(--ink)}
   .t{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:min(86cqh,30cqw);line-height:1;color:var(--ink);border-radius:7px}
-</style>
+@supports not (width:1cqw){.t{font-size:28px}}</style>

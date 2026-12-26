@@ -15,4 +15,4 @@
   });
 </script>
 <div bind:clientWidth={w} bind:clientHeight={h}>{#if g}<svg width={w} height={h} role="img" aria-label="Altimetría"><path class="a" d={g.a} />{#each g.c as c}<path d={c.d} fill={c.k} opacity=".85" />{/each}{#if g.past}<path class="p" d={g.past} />{/if}<path class="l" d={g.l} />{#if !done}<circle cx={g.x} cy={g.y} r="7" />{/if}</svg>{/if}</div>
-<style>div{width:100%;height:100%;min-width:0;min-height:0;overflow:hidden}svg{display:block}.a{fill:color-mix(in srgb,var(--logo-c) 30%,var(--card))}.p{fill:var(--card);opacity:.45}.l{fill:none;stroke:var(--logo-c);stroke-width:3;stroke-linejoin:round}circle{fill:var(--btn);stroke:#fff;stroke-width:3}</style>
+<style>div{width:100%;height:100%;min-width:0;min-height:0;overflow:hidden}svg{display:block}.a{fill:color-mix(in srgb,var(--logo-c) 30%,var(--card))}.p{fill:var(--card);opacity:.45}.l{fill:none;stroke:var(--logo-c);stroke-width:3;stroke-linejoin:round}circle{fill:var(--btn);stroke:#fff;stroke-width:3}@supports not (color:color-mix(in srgb,red,blue)){.a{fill:var(--line)}}</style>

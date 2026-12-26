@@ -111,7 +111,7 @@ export const lacksNew = (s: Screen[]) => s.length > 0 && !s.some(x => x.fields.s
 export function withNew(s: Screen[]): Screen[] | null {
   const add = DEFAULTS.slice(0, 2);
   if (s.length + add.length > MAX_SCREENS) return null;
-  return [...structuredClone(add), ...s.map(x => (add.some(a => a.name === x.name) ? { ...x, name: `${x.name} anterior`.slice(0, 20) } : x))];
+  return [...(JSON.parse(JSON.stringify(add)) as typeof add), ...s.map(x => (add.some(a => a.name === x.name) ? { ...x, name: `${x.name} anterior`.slice(0, 20) } : x))];
 }
 
 /** Qué casillas ocupan todo el ancho, para llenar la pantalla sin huecos según la cantidad de datos. */

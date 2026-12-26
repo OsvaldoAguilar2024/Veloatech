@@ -25,8 +25,8 @@
 <dialog bind:this={dlg}><p>{q}</p><div class="row"><button onclick={() => dlg?.close()}>Cancelar</button><button class="pri" onclick={() => { dlg?.close(); yes(); }}>Sí</button></div></dialog>
 <style>.shade{position:fixed;inset:0;background:#000;pointer-events:none;z-index:20}.ins{display:flex;gap:12px;align-items:center;text-align:left;border-color:var(--acc);margin-bottom:8px;padding:8px 14px}.ins img{border-radius:9px}.ins small{display:block;font-weight:400;color:var(--mut)}
   .new{display:flex;gap:12px;align-items:center;text-align:left;border-color:#c62828;margin-bottom:8px;padding:10px 14px}.new i{flex:none;width:34px;height:34px;border-radius:50%;background:#c62828;color:#fff;font:800 22px/34px system-ui;text-align:center}.new small{display:block;font-weight:400;color:var(--mut)}.dot::after{content:"";position:absolute;top:6px;left:calc(50% + 12px);width:10px;height:10px;border-radius:50%;background:#c62828}
-  .shell{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))}
-  main{flex:1;display:flex;flex-direction:column;min-width:0}.live{height:100dvh}.live main{min-height:0}
+  .shell{max-width:520px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))}
+  main{flex:1;display:flex;flex-direction:column;min-width:0}.live{height:100vh;height:100dvh}.live main{min-height:0}
   nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);margin-top:16px;padding-bottom:env(safe-area-inset-bottom)}
   nav button{position:relative;border:0;border-radius:0;background:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;padding:7px 4px}nav [aria-current]{color:var(--acc)}
   .warn{border-color:var(--bad);margin-bottom:8px}

@@ -2,7 +2,7 @@
   import { FIELDS, wideCells, type Ctx } from "./fields"; import Route from "./Route.svelte"; import Trace from "./Trace.svelte"; import CrewList from "./CrewList.svelte"; import Zones from "./Zones.svelte"; import Gauge from "./Gauge.svelte"; import Profile from "./Profile.svelte"; import Podium from "./Podium.svelte"; import Battery from "./Battery.svelte"; import Rival from "./Rival.svelte"; import ClimbView from "./ClimbView.svelte"; import { hrTag, hrBands, cadTag, CAD, speedTop, speedTone, type Tone } from "./gauges";
   let { fields, ctx, track, selected = -1, active = false, onpick, onswap }: { fields: string[]; ctx: Ctx; track: [number, number][]; selected?: number; active?: boolean; onpick?: (i: number) => void; onswap?: (a: number, b: number) => void } = $props();
   const known = $derived(fields.filter(f => FIELDS[f])), wide = $derived(wideCells(known));
-  const rows = $derived.by(() => { const r: number[] = []; let half = false; known.forEach((f, i) => { const h = FIELDS[f].h ?? 1; if (wide[i]) { r.push(f === "zones" ? 1.7 : f === "trace" ? 3 : h !== 1 ? h : r.length ? 1 : 1.5); half = false; } else { if (!half) r.push(h); else r[r.length - 1] = Math.max(r[r.length - 1], h); half = !half; } }); return r.map(x => `minmax(0,${x}fr)`).join(" "); });
+  const rows = $derived.by(() => { const r: number[] = []; let half = false; known.forEach((f, i) => { const h = FIELDS[f].h ?? 1; if (wide[i]) { r.push(f === "zones" ? 1.7 : f === "trace" ? 3 : h !== 1 ? h : r.length ? 1 : 1.5); half = false; } else { if (!half) r.push(h); else r[r.length - 1] = Math.max(r[r.length - 1], h); half = !half; } }); return r; });
   const line = $derived(ctx.r ? ctx.r.path.lat.map((a, i) => [a, ctx.r!.path.lon[i]] as [number, number]) : null);
   const plan = $derived(ctx.r?.path.e ? ctx.r.path.e.map((e, i) => ({ d: i * ctx.r!.path.step, e })) : null), avg = $derived(ctx.L.moving > 0 ? ctx.L.dist / ctx.L.moving * 3.6 : null);
   let was: Tone = "";
@@ -13,7 +13,7 @@
   const move = (e: PointerEvent) => { if (from >= 0) over = at(e); };
   const up = (e: PointerEvent) => { if (from < 0) return; const to = at(e), a = from; from = over = -1; if (to === a) onpick?.(a); else if (to >= 0) onswap?.(a, to); };
 </script>
-<div class="g" style="grid-template-rows:{rows}">
+<div class="g" style="grid-template-rows:{rows.map(x => `minmax(0,${x}fr)`).join(" ")};--s:{rows.reduce((a, b) => a + b, 0)}">
   {#each known as id, i (id)}{@const f = FIELDS[id]}{@const v = f.get(ctx)}
     <svelte:element this={onpick ? "button" : "div"} role={onpick ? "button" : undefined} class="c" class:wide={wide[i]} class:sel={selected === i} class:drop={from >= 0 && over === i && over !== from} class:edit={!!onpick} data-i={i}
       onpointerdown={(e: PointerEvent) => down(e, i)} onpointermove={move} onpointerup={up} onpointercancel={() => (from = over = -1)} onkeydown={(e: KeyboardEvent) => { if (onpick && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onpick(i); } }}>
@@ -40,4 +40,7 @@
   .fill{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.fill:not(.map) :global(svg),.map :global(> svg){height:100%;max-height:none;border:0}.c:has(.map){padding:0}.map{align-items:stretch}.map :global(> *){width:100%}.z :global(.z){width:100%;margin:0;gap:2px 10px;font-size:13px}
   .asc{flex:1;min-height:0;display:grid;grid-template-columns:34% minmax(0,1fr);gap:6px;text-align:left}.asc>div:first-child{align-self:center}.asc strong{display:block;font-size:min(40px,10.5cqw);letter-spacing:-.02em}.asc strong em{font-size:.5em;font-weight:600}.g{container-type:inline-size}
   .edit{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}.edit :global(*){pointer-events:none}.sel{outline:3px solid var(--acc);outline-offset:-3px}.drop{background:color-mix(in srgb,var(--acc) 30%,var(--card))}
+  /* Navegadores sin medidas por contenedor (Chrome anterior a 105, iPhone anterior a iOS 16): el tamaño se estima con la pantalla. */
+  @supports not (width:1cqw){strong{font-size:min(calc((100vh - 235px) / var(--s) - 46px),calc(38vw / (var(--n) * .64)))}.wide strong{font-size:min(calc((100vh - 235px) / var(--s) - 46px),calc(84vw / (var(--n) * .64)))}.edit strong{font-size:min(calc(56vh / var(--s) - 46px),calc(38vw / (var(--n) * .64)))}.asc strong{font-size:min(40px,10.5vw)}}
+  @supports not (color:color-mix(in srgb,red,blue)){.drop{background:var(--line)}}
 </style>
